@@ -1,0 +1,44 @@
+services:
+  db:
+    image: postgres:18-alpine
+    env_file: .env
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 15s
+
+  app:
+    build: .
+    pull_policy: build
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    ports:
+      - "127.0.0.1:${APP_PORT:-8000}:8000"
+      - "127.0.0.1:${VITE_PORT:-5173}:5173"
+    volumes:
+      - cargo_registry:/home/dev/.cargo/registry
+      - cargo_target:/app/target
+      - ./src:/app/src:ro
+      - ./database:/app/database:ro
+      - ./resources:/app/resources:ro
+      - ./tests:/app/tests:ro
+      - ./vite.config.ts:/app/vite.config.ts:ro
+      - ./skills.json:/app/skills.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS --max-time 3 http://127.0.0.1:8000/api/readyz >/dev/null && curl -fsS --max-time 3 http://127.0.0.1:5173/@vite/client >/dev/null"]
+      interval: 5s
+      timeout: 8s
+      retries: 12
+      start_period: 5m
+
+volumes:
+  postgres_data:
+  cargo_registry:
+  cargo_target:

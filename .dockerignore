@@ -1,0 +1,15 @@
+.git
+.agents
+.aws
+.codex
+.idea
+.worklog
+sessions
+.env*
+target
+node_modules
+public/build
+public/hot
+bootstrap/ssr
+storage/logs/*
+!storage/logs/.gitignore

@@ -48,6 +48,39 @@ Done with the five core capabilities? Go further with features of your own, and 
 - Any interface works: API, command line or UI.
 - Your README explains how to run it locally.
 
+### Local development
+
+The project uses Laravel Rust 0.2.0, React with TypeScript and Inertia, Vite Plus, PostgreSQL 18, and Docker Compose.
+
+Copy the environment template to `.env`. Both Compose services read their settings from that local file.
+
+```sh
+cp .env.example .env
+```
+
+Fill in `POSTGRES_PASSWORD` with a hex password, which you can generate with `openssl rand -hex 24`. Set `APP_KEY` to `base64:` followed by the output of `openssl rand -base64 32`. If you already have a PostgreSQL volume from the earlier setup, reuse its existing password. The earlier app container kept its password and key at `/run/dev-config/postgres-password` and `/run/dev-config/app-key`.
+
+Run the migrations once, then start the app.
+
+```sh
+docker compose run --build --rm app laravel migrate
+docker compose up
+```
+
+Open [Go Beyond Your Stack](http://127.0.0.1:8000) when the app is ready. The welcome page shows whether Laravel can query the database through the migrated schema.
+
+The initial image download and Rust compilation can take several minutes. On subsequent starts, run `docker compose up`. Run `docker compose run --rm app laravel migrate` again when migrations change. React changes hot-reload through Vite on port 5173, and Rust changes trigger a rebuild. If either host port is occupied, choose free ports in `.env` and use the configured app port in the browser.
+
+```sh
+docker compose up --build                  # Rebuild after toolchain or dependency changes
+docker compose ps                          # Show readiness for the app and database
+docker compose exec app cargo build --locked
+docker compose exec app npm run types:check
+docker compose down                        # Stop while keeping the database and caches
+```
+
+PostgreSQL data persists across container rebuilds in the `postgres_data` volume. Keep `.env` local. The starter page is a connectivity check for the development setup.
+
 ## Submission checklist
 
 | Item | What we need |

@@ -1,1 +1,9 @@
-.idea
+.idea/
+.env
+.env.*
+!.env.example
+/target/
+/node_modules/
+/public/build/
+/public/hot
+/bootstrap/ssr/

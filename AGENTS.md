@@ -20,6 +20,21 @@
 
 Prioritize the five core capabilities before extensions. Keep `README.md` current with the chosen stack and verified local run instructions for the selected interface.
 
+## Maintain module contracts
+
+Read the relevant module README before changing code. For a change that crosses module boundaries, read each affected contract.
+
+| Module | Contract |
+|---|---|
+| Rust application and HTTP routes | [src/README.md](src/README.md) |
+| React, Inertia, and browser assets | [resources/README.md](resources/README.md) |
+| PostgreSQL schema, migrations, and seeders | [database/README.md](database/README.md) |
+| Integration tests and verification | [tests/README.md](tests/README.md) |
+
+- Update the affected READMEs in the same change when module structure, interfaces, behavior, rules, or verification steps change. Add a README when introducing a main module.
+- Describe the current implementation and the reasons behind choices a future agent needs to understand. Link material decisions to the relevant entry in [the work log](.worklog/README.md). Link shared contracts across modules and update both sides when a shared interface changes.
+- Keep claims grounded in the code and verified behavior. Record planned work as planned, and keep credentials and personal data out of the contracts.
+
 ## Maintain the decision log
 
 - Automatically update `.worklog/README.md` when a decision materially shapes the project. Examples include stack and architecture choices, the data model, how the path adapts, LLM responsibilities and failure handling, and consequential testing or scope trade-offs. Skip routine implementation, such as adding a button, changing a color or making a small refactor.
