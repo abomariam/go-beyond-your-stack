@@ -12,6 +12,8 @@ Your distance (close, medium, or far) and available stacks are on your dashboard
 
 ## In this repo
 
+The [product specification and nine delivery milestones](docs/README.md) describe the planned learner experience and how to verify each increment.
+
 - **`README.md`**: the one you and your agents are reading now.
 - **`skills.json`:** the skill graph, a simplified version of Proxify's skill taxonomy.
 - **`.worklog/README.md`:** the work log template.

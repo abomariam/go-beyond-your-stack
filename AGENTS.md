@@ -55,8 +55,14 @@ Read the relevant module README before changing code. For a change that crosses 
   - **Looking back:** <retrospective when available>
   ```
 
-- End each commit that carries out a logged decision with a `Decision: D<n>` trailer. Use one trailer per applicable decision. If the participant will commit, include the applicable trailers in the handoff. After the commits exist, fill in their short hashes in a subsequent log update.
 - Keep the entire file under 200 lines. Check with `wc -l .worklog/README.md` after each update and condense entries as needed while retaining their rationale and traceability. Fill in the build summary as details are confirmed. Before submission, remove any remaining example and verify decision trailers and log history with the commands in the template.
+
+## Decision trailers in commits
+
+- Before committing, review the staged changes against the work log and identify every decision the commit implements.
+- Add one `Decision: D<n>` trailer per applicable decision. For example, use `git commit -m "<subject>" --trailer "Decision: D1"` for a commit that implements D1. Repeat `--trailer` for additional decision IDs.
+- After committing, use `git log -1 --format='%(trailers:key=Decision,valueonly)'` to verify the expected IDs. Record the commit's short hash in the work log in a subsequent update.
+- If the participant will commit, include the exact trailer lines in the handoff.
 
 ## Prepare the submission
 
