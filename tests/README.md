@@ -5,7 +5,7 @@
 ## Current coverage
 
 - [`api.rs`](api.rs) checks that `GET /api/version` returns HTTP 200 and the framework version in JSON.
-- [`welcome.rs`](welcome.rs) checks that `GET /` returns HTTP 200. The browser check for the connection status lives in the [frontend contract](../resources/README.md#working-rules).
+- [`workspace.rs`](workspace.rs) checks that `GET /` renders `Workspace`. [`welcome.rs`](welcome.rs) checks that `GET /setup` renders `Welcome`. Both send the Inertia request header and assert HTTP 200 and the exact component name. The [frontend contract](../resources/README.md#working-rules) covers keyboard goal selection, reload, and the connection retry.
 - [`src/testing.rs`](../src/testing.rs) builds from the application's normal configuration and calls `refresh_database()`. It uses memory for cache and sessions, executes queued jobs synchronously, and substitutes local logging or discard behavior for external notifications and broadcasting.
 
 ## Working rules

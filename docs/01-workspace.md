@@ -4,6 +4,16 @@
 
 **Starting point.** Use the existing Inertia browser entry and a React sample with a confirmed profile, a gap summary, and three tasks. The sample runs with local component state. Profile persistence arrives in [03](03-skill-profile.md) and saved progress in [07](07-progress.md).
 
+## Implementation tasks
+
+Review and implement these in order. Each file describes one code change and how to exercise it.
+
+| Task | Result to review |
+|---|---|
+| [1. Open the sample and try the scripted chat](01-workspace/01-entry-and-chat.md) | Open `/`, select a goal, and read the exchange. The connection check is available at `/setup`. |
+| [2. Read the profile, gaps, and three exercises](01-workspace/02-profile-gaps-and-path.md) | Inspect the evidence for the path, the exercise finish conditions, and why A is next. |
+| [3. Record progress, finish, and reset](01-workspace/03-progress-and-reset.md) | Exercise both task actions, watch the counts and prerequisites change, then reset to the revealed path. |
+
 ## Build
 
 - Keep chat and the main task list visible together. On a narrow screen, keep the next task and chat controls reachable. Include the profile, “Why this path?”, estimates, prerequisites, and progress counts.

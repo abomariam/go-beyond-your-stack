@@ -4,7 +4,7 @@
 
 A developer describes their current skills and a goal in chat, checks what the app understood, and gets an ordered set of exercises they can work through. The goal can be a role, project, or new stack. The learner can return through the plan's link, record progress, or ask for a different path as their needs change.
 
-This is the planned product. The repository currently has a working web scaffold. The [project README](../README.md) covers the hackathon brief and local setup.
+This is the planned product. The current workspace at `/` shows a scripted conversation, confirmed sample profile, gap analysis, and three exercises with local progress and reset. The [project README](../README.md) covers the hackathon brief and local setup.
 
 ### The learner's experience
 

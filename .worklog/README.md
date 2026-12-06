@@ -32,3 +32,27 @@ git log --oneline -- .worklog/README.md
 - **Agent's role:** The agent first proposed Axum. The participant identified Laravel Rust, accepted the beta, chose `laravel dev`, and directed the switch from automated initialization to a manually maintained `.env` and explicit migrations.
 - **Commits:** `647cc75`.
 - **Looking back:** The first image download dominated setup time on WSL. Compose readiness and a browser check verified Laravel, Vite, and PostgreSQL together.
+
+### D2. Open the scripted sample at the home route
+
+- **When:** Day 2
+- **Area:** Workspace entry and sample interaction
+- **Context:** The first learner-facing feature needs an entry point while the existing database check is still useful during setup.
+- **Options considered:** Keep the connection check at `/` and link to `/sample`, put both on the home page, or move the check to `/setup`.
+- **Choice:** Serve the sample at `/` and the connection check at `/setup`. A goal button reveals one fixed conversation in React state.
+- **Why:** Learners open directly into the workspace. The synthetic conversation can be reviewed repeatedly without a provider or a saved plan, and developers retain a dedicated readiness screen.
+- **Agent's role:** The agent outlined the route and interaction options. The participant chose the two routes and requested that selecting the goal reveal the example.
+- **Commits:** Pending.
+- **Looking back:** Pending.
+
+### D3. Count practiced and already-known exercises separately
+
+- **When:** Day 2
+- **Area:** Learning path and progress
+- **Context:** The sample needs to tell learners what remains and which exercise is available next.
+- **Options considered:** Treat skipping as deferring the exercise, or record that the learner already knows its specific outcome.
+- **Choice:** Count completed, already known, and remaining separately. Both completed and already known satisfy prerequisites. Derive the first eligible exercise from the ordered list and these statuses.
+- **Why:** A learner can move past familiar material while the completed count still measures exercises practiced. Blocked exercises count toward the remaining work.
+- **Agent's role:** The participant clarified the meaning of skipping during planning. The agent implemented the summary and guarded task updates in two reviewable steps.
+- **Commits:** Pending.
+- **Looking back:** In the browser walkthrough, marking A already known unlocked B. Completing B and C finished the sample with two completed and one already known. Reset kept the exchange visible.

@@ -69,7 +69,7 @@ docker compose run --build --rm app laravel migrate
 docker compose up
 ```
 
-Open [Go Beyond Your Stack](http://127.0.0.1:8000) when the app is ready. The welcome page shows whether Laravel can query the database through the migrated schema.
+Open the [sample workspace](http://127.0.0.1:8000) and choose **Try the FastAPI book API goal**. Follow **Why this path?** to see how the sample learner's REST experience transfers. Mark exercise A **Already know this**, then mark B and C **Done** as they unlock. **Reset sample** clears practice progress and keeps the conversation open. Reloading returns to goal selection. The [setup page](http://127.0.0.1:8000/setup) checks whether Laravel can query the migrated database and lets you retry.
 
 The initial image download and Rust compilation can take several minutes. On subsequent starts, run `docker compose up`. Run `docker compose run --rm app laravel migrate` again when migrations change. React changes hot-reload through Vite on port 5173, and Rust changes trigger a rebuild. If either host port is occupied, choose free ports in `.env` and use the configured app port in the browser.
 
@@ -81,7 +81,7 @@ docker compose exec app npm run types:check
 docker compose down                        # Stop while keeping the database and caches
 ```
 
-PostgreSQL data persists across container rebuilds in the `postgres_data` volume. Keep `.env` local. The starter page is a connectivity check for the development setup.
+PostgreSQL data persists across container rebuilds in the `postgres_data` volume. Keep `.env` local.
 
 ## Submission checklist
 
