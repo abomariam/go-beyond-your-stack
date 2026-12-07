@@ -26,10 +26,16 @@ The [profile migration](migrations/2026_12_07_000001_create_plan_profiles.rs) ex
 
 | Table | Lookup and stored values |
 |---|---|
-| `plan_profiles` | `plan_id` is the primary key and references `plans.id`. Stores the nonblank goal, nullable experience, and positive version. |
-| `plan_profile_skills` | The primary key `(plan_id, position)` preserves entry order. Each row belongs to one profile and stores the name, optional catalog ID, and one of the three allowed levels. A confirmed profile with zero rows represents explicit **No prior skills**. |
+| `plan_profiles` | `plan_id` is the primary key and references `plans.id`. Stores the nonblank goal, nullable experience, positive version, and the `prior_skills_unknown` flag when a learner confirms an unknown starting point. |
+| `plan_profile_skills` | The primary key `(plan_id, position)` preserves entry order. Each row belongs to one profile and stores the name, optional catalog ID, and one of the three allowed levels. A confirmed profile with zero rows represents unknown prior skills when the flag is set, and explicit **No prior skills** otherwise. |
 
 The [Rust profile service](../src/README.md#confirmed-profiles) checks and updates the version before replacing skill rows. PostgreSQL commits the profile and its skills together. The catalog lives in the checked-in JSON, while a stored skill keeps its display name with or without a catalog ID. See [D5](../.worklog/README.md#d5-store-one-confirmed-profile-per-plan).
+
+## Intake attempts
+
+The [intake migration](migrations/2026_12_07_000002_create_plan_intakes.rs) adds `plan_intakes` for plans created with chat enabled and defaults earlier confirmed profiles’ unknown flag to false. Each intake row stores the current turn, attempt counter, status, lease deadline while working, and validated draft JSON when ready. Learner and assistant text share the ordered `plan_messages` transcript.
+
+The [Rust intake service](../src/intake/README.md) uses the parent plan lock to serialize turn claims, reply writes, and profile confirmation. The provider call runs after the claim transaction commits. A finish transaction commits the assistant message and draft together if the lease and attempt still match. See [D7](../.worklog/README.md#d7-save-intake-turns-before-calling-the-provider).
 
 ## Working rules
 

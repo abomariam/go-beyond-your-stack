@@ -91,7 +91,7 @@ export default function ProfileForm({
                                         onFocus={() => setActiveSkill(skill.key)}
                                         onChange={event => {
                                             setActiveSkill(skill.key);
-                                            updateSkill(skill.key, { name: event.target.value, catalogId: null });
+                                            updateSkill(skill.key, { name: event.target.value, catalogId: null, assumed: false });
                                         }} />
                                     <FieldError id={`${nameId}-error`} message={nameError} />
                                     {suggestions.length > 0 && (
@@ -100,7 +100,7 @@ export default function ProfileForm({
                                                 <li key={suggestion.id}>
                                                     <button type="button" className="rounded-md border border-slate-300 px-2 py-1 text-sm text-teal-800"
                                                         onClick={event => {
-                                                            updateSkill(skill.key, { name: suggestion.name, catalogId: suggestion.id });
+                                                            updateSkill(skill.key, { name: suggestion.name, catalogId: suggestion.id, assumed: false });
                                                             const field = event.currentTarget.form?.elements.namedItem(nameId);
                                                             if (field instanceof HTMLInputElement) field.focus();
                                                             setActiveSkill(null);
@@ -113,14 +113,16 @@ export default function ProfileForm({
                                 <div>
                                     <label htmlFor={`${nameId}-level`} className="text-sm font-medium">Skill level</label>
                                     <select id={`${nameId}-level`} className={inputClass} required value={skill.level}
-                                        aria-invalid={Boolean(levelError)} aria-describedby={levelError ? `${nameId}-level-error` : undefined}
+                                        aria-invalid={Boolean(levelError)}
+                                        aria-describedby={[levelError && `${nameId}-level-error`, skill.assumed && `${nameId}-assumed`].filter(Boolean).join(' ') || undefined}
                                         onChange={event => {
                                             setActiveSkill(null);
-                                            updateSkill(skill.key, { level: event.target.value as SkillLevel | '' });
+                                            updateSkill(skill.key, { level: event.target.value as SkillLevel | '', assumed: false });
                                         }}>
                                         <option value="">Choose a level</option>
                                         {Object.entries(skillLevels).map(([level, label]) => <option key={level} value={level}>{label}</option>)}
                                     </select>
+                                    {skill.assumed && <p id={`${nameId}-assumed`} className="mt-1 text-sm text-slate-600">Suggested starting level. Review before confirming.</p>}
                                     <FieldError id={`${nameId}-level-error`} message={levelError} />
                                 </div>
                                 <button type="button" className={linkClass} aria-label={`Remove skill ${index + 1}`}
@@ -139,16 +141,18 @@ export default function ProfileForm({
                             <input type="checkbox" checked={draft.noPriorSkills}
                                 aria-invalid={Boolean(errors.noPriorSkills)}
                                 aria-describedby={errors.noPriorSkills ? 'profile-no-skills-error' : undefined}
-                                onChange={event => onChange({ ...draft, noPriorSkills: event.target.checked })} />
+                                onChange={event => onChange({ ...draft, noPriorSkills: event.target.checked, priorSkillsUnknown: false })} />
                             No prior skills
                         </label>
                     )}
                     <FieldError id="profile-no-skills-error" message={errors.noPriorSkills} />
+                    {draft.priorSkillsUnknown && <p className="text-sm text-slate-600">Prior skills are unknown. You can confirm as is, add skills, or select No prior skills.</p>}
                     <FieldError id="profile-skills-error" message={errors.skills} />
+                    <FieldError id="profile-unknown-skills-error" message={errors.priorSkillsUnknown} />
                     <button id="profile-add-skill" type="button" className={linkClass} disabled={draft.noPriorSkills} onClick={() => {
                         const key = nextKey.current++;
                         focusTarget.current = `profile-skill-${key}`;
-                        onChange({ ...draft, skills: [...draft.skills, { key, name: '', catalogId: null, level: '' }] });
+                        onChange({ ...draft, priorSkillsUnknown: false, skills: [...draft.skills, { key, name: '', catalogId: null, level: '' }] });
                     }}>Add skill</button>
                 </fieldset>
                 <div className="flex flex-wrap items-center gap-4">

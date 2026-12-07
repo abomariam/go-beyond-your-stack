@@ -14,6 +14,7 @@ export interface ProfileSkill {
 interface ProfileFields {
     goal: string;
     noPriorSkills: boolean;
+    priorSkillsUnknown?: boolean;
 }
 
 export interface ConfirmedProfile extends ProfileFields {
@@ -25,6 +26,7 @@ export interface ConfirmedProfile extends ProfileFields {
 interface DraftSkill extends Omit<ProfileSkill, 'level'> {
     key: number;
     level: SkillLevel | '';
+    assumed?: boolean;
 }
 
 export interface ProfileDraft extends ProfileFields {
@@ -34,8 +36,13 @@ export interface ProfileDraft extends ProfileFields {
 }
 
 export type SaveProfileRequest = Omit<ProfileDraft, 'skills'> & {
-    skills: Omit<DraftSkill, 'key'>[];
+    skills: Omit<DraftSkill, 'key' | 'assumed'>[];
 };
+
+export interface IntakeDraft extends ProfileFields {
+    experience: string | null;
+    skills: (ProfileSkill & { source: 'stated' | 'assumed' })[];
+}
 
 export const skillLevels: Record<SkillLevel, string> = {
     beginner: 'Beginner',

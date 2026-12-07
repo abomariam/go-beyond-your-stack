@@ -2,9 +2,12 @@ use laravel::http::{HeaderMap, Json, StatusCode, header};
 use laravel::inertia::{self, Page, props};
 use serde_json::{Value, json};
 
-use crate::plans::{create_plan, load_plan_messages, resolve_plan_id};
 use crate::profiles::load_profile;
 use crate::skill_catalog;
+use crate::{
+    intake,
+    plans::{create_plan_with_intake, load_plan_messages, resolve_plan_id},
+};
 
 pub(super) type PlanResponse = (StatusCode, Json<Value>);
 
@@ -25,7 +28,8 @@ pub async fn store(Json(input): Json<Value>) -> (StatusCode, Json<Value>) {
         );
     }
 
-    match create_plan(opening_message).await {
+    let start_intake = input.get("startIntake").and_then(Value::as_bool).unwrap_or(false);
+    match create_plan_with_intake(opening_message, start_intake).await {
         Ok(token) => (
             StatusCode::CREATED,
             Json(json!({ "planUrl": format!("/plans/view#{token}") })),
@@ -39,16 +43,51 @@ pub async fn current(headers: HeaderMap) -> PlanResponse {
         Ok(plan_id) => plan_id,
         Err(response) => return response,
     };
-    let Ok(messages) = load_plan_messages(plan_id).await else {
-        return storage_error();
+    current_data(plan_id, StatusCode::OK).await
+}
+
+pub async fn submit_intake(headers: HeaderMap, Json(input): Json<Value>) -> PlanResponse {
+    let plan_id = match current_plan_id(&headers).await {
+        Ok(plan_id) => plan_id,
+        Err(response) => return response,
     };
+    let action = serde_json::from_value::<intake::Action>(input)
+        .ok()
+        .filter(intake::Action::valid);
+    let Some(action) = action else {
+        return (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(json!({ "message": "Enter a valid reply or retry the latest message." })),
+        );
+    };
+    let status = match intake::submit(plan_id, action).await {
+        Ok(true) => StatusCode::OK,
+        Ok(false) => StatusCode::CONFLICT,
+        Err(_) => return storage_error(),
+    };
+    current_data(plan_id, status).await
+}
+
+async fn current_data(plan_id: i64, status: StatusCode) -> PlanResponse {
     let Ok(profile) = load_profile(plan_id).await else {
         return storage_error();
     };
-    (
-        StatusCode::OK,
-        Json(json!({ "messages": messages, "profile": profile })),
-    )
+    let intake = if profile.is_none() {
+        match intake::load(plan_id).await {
+            Ok(intake) => intake,
+            Err(_) => return storage_error(),
+        }
+    } else {
+        None
+    };
+    let Ok(messages) = load_plan_messages(plan_id).await else {
+        return storage_error();
+    };
+    let mut data = json!({ "messages": messages, "profile": profile });
+    if let Some(intake) = intake {
+        data["intake"] = json!(intake);
+    }
+    (status, Json(data))
 }
 
 pub(super) async fn current_plan_id(headers: &HeaderMap) -> Result<i64, PlanResponse> {

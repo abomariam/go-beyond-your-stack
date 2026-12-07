@@ -15,7 +15,7 @@ Use the installed React, TypeScript, Inertia, and Tailwind packages. Native form
 
 ## Learner flow
 
-1. **Open an unconfirmed plan.** When the bearer GET shows `profile: null`, enter edit mode. Seed the goal with the first stored learner message and keep it editable. Start experience blank, leave the zero-skills checkbox clear, and let **Add skill** create individual rows. Explain in the experience label or hint that leaving it blank means unknown. If the first learner message is absent, display an empty goal so the learner can supply one.
+1. **Open an unconfirmed plan.** Select **Enter profile manually** on a chat-enabled plan. Older plans without chat open the manual form directly. Seed the goal with the first stored learner message and keep it editable. Start experience blank, leave the zero-skills checkbox clear, and let **Add skill** create individual rows. Explain in the experience label or hint that leaving it blank means unknown. If the first learner message is absent, display an empty goal so the learner can supply one.
 2. **Enter skill evidence.** Offer case-insensitive name suggestions from `skillCatalog` as a list of native buttons below the active skill field. Use each button to set that row's catalog ID and name, then return focus to the row. Typing in the name field clears the selected ID. Accept arbitrary skill text and let the server apply its exact-match rules. Require the learner to choose Beginner, Intermediate, or Advanced for each skill. Use stable local row keys so removing a row preserves input and focus in neighboring rows. Offer **No prior skills** when the skill list is empty. Selecting it disables **Add skill** until it is cleared.
 3. **Confirm.** Send a same-origin `PUT` with `Authorization: Bearer <token>`, `Content-Type: application/json`, and `Accept: application/json`. Send the draft's expected version, fields, and ordered rows. Guard repeat submits and disable draft changes while a save is pending. On `200`, use the response as the review snapshot, announce success, and move focus to the profile heading with `tabIndex={-1}`. Review shows the full goal and experience, the saved skill names and levels in order, **Experience unknown** for null, and **No prior skills** for a confirmed empty list. Preserve line breaks in the read-only text.
 4. **Edit or cancel.** **Edit profile** clones the current confirmed values into the form and uses their version. **Cancel** discards the edit locally and returns to review, with focus at the profile heading. For a first confirmation, cancelling the draft restores the prefilled goal and clears unsaved fields. Disable cancel during a pending save so it cannot imply an in-flight write was undone.
@@ -24,7 +24,7 @@ Use the installed React, TypeScript, Inertia, and Tailwind packages. Native form
 
 ## Browser acceptance
 
-Use the [local Compose setup](../../README.md#local-development) and synthetic text.
+Use the [local Compose setup](../../README.md#local-development) and synthetic text. Select **Enter profile manually** on new plans to exercise manual entry independently of [chat intake](../04-chat-intake.md).
 
 | Action | Evidence to review |
 |---|---|

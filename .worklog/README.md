@@ -16,7 +16,7 @@ git log --oneline -- .worklog/README.md
 | Stack you built in | Laravel Rust, React with Inertia, PostgreSQL, Docker Compose |
 | Interface (API, CLI, UI, other) | Browser UI |
 | Coding agent(s) and model(s) | Codex (GPT-6) |
-| LLM used in the agent feature | Pending |
+| LLM used in the agent feature | OpenAI GPT-6.2 Sol (`gpt-6.2-sol`) through the Responses API |
 | Extensions built, if any | None so far |
 
 ## Decisions
@@ -80,3 +80,27 @@ git log --oneline -- .worklog/README.md
 - **Agent's role:** The agent offered alternatives. The participant selected the combined read, form defaults, and catalog matching rules and approved the three-task split.
 - **Commits:** `09116e9`.
 - **Looking back:** PostgreSQL tests verified atomic writes and stale-version rejection. Chromium confirmed keyboard catalog selection, private-link review, draft recovery after failed saves, and isolation when switching plan links.
+
+### D6. Confirm chat intake before handing off to planning
+
+- **When:** Day 3
+- **Area:** Agent responsibilities and profile confirmation
+- **Context:** The learner needs a live conversation that turns a free-form goal into an editable profile and can resume through a plan link.
+- **Options considered:** Use one model workflow or separate intake and planning prompts behind a shared client. Ask about significant omissions or suggest levels upfront.
+- **Choice:** Use a dedicated OpenAI Responses client with strict output schemas. Intake asks focused questions or proposes an editable draft. On explicit opt-out, preserve unknowns and label suggested levels. Future planning starts from the confirmed profile.
+- **Why:** Confirmation lets learners correct model output before it affects the path, including when they choose to proceed with incomplete information.
+- **Agent's role:** The participant selected OpenAI and `gpt-6.2-sol`, requested a separate client, proposed distinct intake and planning roles, and approved explicit opt-out and draft review.
+- **Commits:** Pending.
+- **Looking back:** Chromium verified two live GPT-6.2 Sol conversations. The FastAPI draft preserved the learner’s stated experience and levels. The Gleam draft preserved unknowns after an explicit opt-out and reopened in a private window. Fixed replies also verified labeled suggested levels.
+
+### D7. Save intake turns before calling the provider
+
+- **When:** Day 3
+- **Area:** Conversation storage and recovery
+- **Context:** The bearer link, learner message, and manual profile entry need to survive a failed or interrupted provider call.
+- **Options considered:** Send the opening turn automatically or require a second click. Hold the database lock during the call or claim the turn before releasing the lock. Keep a draft in the browser or save it so the link can restore it.
+- **Choice:** Save the conversation first and start chat automatically on the saved page. PostgreSQL stores the transcript and validated draft. An expiring claim identifies the active attempt. Retry uses the same saved learner message.
+- **Why:** Calls can fail or outlast a browser visit. A short database transaction establishes which attempt may publish a reply while another tab can still open the plan or confirm a profile.
+- **Agent's role:** The participant requested automatic start and approved reopening saved drafts. The agent implemented the claim, retry, and manual fallback.
+- **Commits:** Pending.
+- **Looking back:** PostgreSQL tests verified retry without duplicate messages, expired-claim recovery, and draft persistence. Chromium verified manual confirmation during a no-key failure and draft reopening with a fixed reply.

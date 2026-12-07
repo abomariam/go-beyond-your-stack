@@ -18,6 +18,10 @@ fn token_digest(token: &str) -> String {
 
 /// Return the bearer token once the plan and its opening learner message are committed.
 pub async fn create_plan(opening_message: &str) -> laravel::Result<String> {
+    create_plan_with_intake(opening_message, false).await
+}
+
+pub(crate) async fn create_plan_with_intake(opening_message: &str, start_intake: bool) -> laravel::Result<String> {
     let mut rng = StdRng::try_from_rng(&mut SysRng).map_err(|_| Error::msg("Plan token generation failed"))?;
     let token = Alphanumeric.sample_string(&mut rng, TOKEN_LENGTH);
     let digest = token_digest(&token);
@@ -33,11 +37,24 @@ pub async fn create_plan(opening_message: &str) -> laravel::Result<String> {
         )
         .insert()
         .await?;
+        if start_intake {
+            db::query!(tx, "INSERT INTO plan_intakes (plan_id) VALUES ({plan_id})")
+                .insert()
+                .await?;
+        }
         Ok(())
     })
     .await?;
 
     Ok(token)
+}
+
+pub(crate) async fn lock_plan(tx: &mut db::AnyTransaction<'_>, plan_id: i64) -> laravel::Result<()> {
+    db::query!(tx, "SELECT id FROM plans WHERE id = {plan_id} FOR UPDATE")
+        .scalar::<i64>()
+        .await?
+        .ok_or_else(|| Error::msg("Plan no longer exists"))?;
+    Ok(())
 }
 
 /// Return the transcript in insertion order, or None for an invalid or unissued token.

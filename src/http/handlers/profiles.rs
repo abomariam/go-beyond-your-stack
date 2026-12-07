@@ -4,7 +4,7 @@ use laravel::http::{HeaderMap, Json, StatusCode};
 use serde_json::{Value, json};
 
 use super::plans::{PlanResponse, current_plan_id, storage_error};
-use crate::profiles::{ProfileInput, ProfileSkill, SaveProfileOutcome, SkillLevel, save_profile};
+use crate::profiles::{ProfileInput, ProfileSkill, SaveProfileOutcome, SkillLevel, save_profile_with_prior_skills};
 use crate::skill_catalog;
 
 type FieldErrors = BTreeMap<String, &'static str>;
@@ -14,11 +14,11 @@ pub async fn save(headers: HeaderMap, Json(input): Json<Value>) -> PlanResponse 
         Ok(plan_id) => plan_id,
         Err(response) => return response,
     };
-    let (expected_version, profile) = match validate(&input) {
+    let (expected_version, profile, prior_skills_unknown) = match validate(&input) {
         Ok(input) => input,
         Err(errors) => return (StatusCode::UNPROCESSABLE_ENTITY, Json(json!({ "errors": errors }))),
     };
-    match save_profile(plan_id, expected_version, profile).await {
+    match save_profile_with_prior_skills(plan_id, expected_version, profile, prior_skills_unknown).await {
         Ok(SaveProfileOutcome::Saved(profile)) => (StatusCode::OK, Json(json!({ "profile": profile }))),
         Ok(SaveProfileOutcome::Conflict) => (
             StatusCode::CONFLICT,
@@ -28,7 +28,7 @@ pub async fn save(headers: HeaderMap, Json(input): Json<Value>) -> PlanResponse 
     }
 }
 
-fn validate(input: &Value) -> Result<(Option<i32>, ProfileInput), FieldErrors> {
+fn validate(input: &Value) -> Result<(Option<i32>, ProfileInput, bool), FieldErrors> {
     let mut errors = FieldErrors::new();
     let expected_version = match input.get("expectedVersion") {
         Some(Value::Null) => None,
@@ -62,15 +62,32 @@ fn validate(input: &Value) -> Result<(Option<i32>, ProfileInput), FieldErrors> {
     if no_prior_skills.is_none() {
         errors.insert("noPriorSkills".into(), "Choose whether you have prior skills.");
     }
+    let prior_skills_unknown = match input.get("priorSkillsUnknown") {
+        None => false,
+        Some(Value::Bool(value)) => *value,
+        Some(_) => {
+            errors.insert(
+                "priorSkillsUnknown".into(),
+                "Choose whether your prior skills are unknown.",
+            );
+            false
+        }
+    };
 
     let mut skills = Vec::new();
     if let Some(rows) = input.get("skills").and_then(Value::as_array) {
-        match (no_prior_skills, rows.is_empty()) {
-            (Some(false), true) => {
+        match (no_prior_skills, prior_skills_unknown, rows.is_empty()) {
+            (Some(false), false, true) => {
                 errors.insert("skills".into(), "Add a skill or select No prior skills.");
             }
-            (Some(true), false) => {
+            (Some(true), _, false) => {
                 errors.insert("skills".into(), "Remove the skills or clear No prior skills.");
+            }
+            (Some(true), true, true) | (Some(false), true, false) => {
+                errors.insert(
+                    "priorSkillsUnknown".into(),
+                    "Choose unknown only when no skills are listed and No prior skills is clear.",
+                );
             }
             _ => {}
         }
@@ -102,6 +119,7 @@ fn validate(input: &Value) -> Result<(Option<i32>, ProfileInput), FieldErrors> {
                 experience: experience.map(str::to_owned),
                 skills,
             },
+            prior_skills_unknown,
         )),
         _ => Err(errors),
     }

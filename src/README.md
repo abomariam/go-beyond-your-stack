@@ -14,11 +14,15 @@
 
 Loading returns `Some(Vec<PlanMessage>)` in message ID order for a recognized token and `None` for a malformed or unknown token. Database errors propagate through `laravel::Result`. The resolved internal plan ID scopes the transcript query. See the [schema](../database/README.md#plan-storage) and [D4](../.worklog/README.md#d4-resolve-plan-links-by-token-digest).
 
+## Chat intake
+
+The [intake module](intake/README.md) owns the prompt, reply validation, persisted draft, and retry claims. The [OpenAI adapter](openai.rs) encapsulates structured Responses API requests and takes its credentials and model from `config::services::OpenAi`. Its default model is `gpt-6.2-sol`. The browser receives the validated intake state. See [D6](../.worklog/README.md#d6-confirm-chat-intake-before-handing-off-to-planning).
+
 ## Confirmed profiles
 
 [`profiles.rs`](profiles.rs) uses the resolved internal plan ID to read a confirmed profile and its ordered skills in one query. A save compares the expected version, replaces the profile and skill list in one transaction, and returns the committed version. An unconfirmed plan returns no profile. See the [database contract](../database/README.md#confirmed-profiles) and [D5](../.worklog/README.md#d5-store-one-confirmed-profile-per-plan).
 
-[`http/handlers/profiles.rs`](http/handlers/profiles.rs) validates the save payload and resolves unique case-insensitive exact names through [the embedded skill catalog](skill_catalog.rs). It preserves custom names and rejects duplicate entries. Experience is optional text. Confirming zero skills requires the explicit `noPriorSkills` flag.
+[`http/handlers/profiles.rs`](http/handlers/profiles.rs) validates the save payload and resolves unique case-insensitive exact names through [the embedded skill catalog](skill_catalog.rs). It preserves custom names and rejects duplicate entries. Experience is optional text. An empty list requires one explicit state. `noPriorSkills` records that the learner has none, while `priorSkillsUnknown` records an intake opt-out or a later confirmation of that unknown.
 
 ## HTTP contract
 
@@ -31,9 +35,10 @@ Loading returns `Some(Vec<PlanMessage>)` in message ID order for a recognized to
 | `GET /up` | Laravel's app boot probe. |
 | `GET /api/version` | Returns the Laravel Rust version under the `laravel` key. |
 | `GET /api/readyz` | Queries the migrated `users` table with a three-second timeout. A successful query returns HTTP 200 and `{"status":"ready"}`, including when the table is empty. An error or timeout returns HTTP 503 and `{"status":"unavailable"}`. |
-| `POST /api/plans` | Accepts a JSON object with a nonempty string `openingMessage`. Trims outer whitespace and preserves internal whitespace. Returns HTTP 201 with `{"planUrl":"/plans/view#<token>"}`. An invalid field returns HTTP 422 with `{"errors":{"openingMessage":"Enter a goal to start your plan."}}`. |
-| `GET /api/plans/current` | Reads `Authorization: Bearer <token>` and returns HTTP 200 with ordered `messages` and `profile`. The profile is null until the learner confirms it. Missing, malformed, and unissued credentials return HTTP 404 with `{"message":"Plan not found."}`. |
-| `PUT /api/plans/current/profile` | Reads the same bearer header and accepts `expectedVersion`, `goal`, optional `experience`, `noPriorSkills`, and ordered `skills`. Send a null version on first confirmation and the saved version when editing. Returns HTTP 200 with the committed `profile`, HTTP 422 with keyed `errors`, or HTTP 409 if the submitted version references an outdated snapshot. |
+| `POST /api/plans` | Accepts a JSON object with a nonempty string `openingMessage`. Trims outer whitespace and preserves internal whitespace. Optional `startIntake: true` records the opening turn as ready. Returns HTTP 201 with `{"planUrl":"/plans/view#<token>"}`. An invalid goal returns HTTP 422 with `{"errors":{"openingMessage":"Enter a goal to start your plan."}}`. |
+| `GET /api/plans/current` | Reads `Authorization: Bearer <token>` and returns HTTP 200 with ordered `messages` and `profile`. The profile is null until confirmation. If chat is enabled and the profile is unconfirmed, also returns `intake: {turn,status,draft}`. Missing, malformed, and unissued credentials return HTTP 404 with `{"message":"Plan not found."}`. |
+| `POST /api/plans/current/intake` | Uses the same bearer header. Accepts `{action:"start",turn}`, `{action:"answer",turn,message}`, or `{action:"retry",turn}`. Returns the saved snapshot. HTTP 200 includes the recorded attempt outcome, which may be `failed`. HTTP 409 returns the current snapshot when the requested turn or action is stale or the profile was already confirmed. Invalid input returns HTTP 422. |
+| `PUT /api/plans/current/profile` | Uses the same bearer header. Accepts `expectedVersion`, `goal`, optional `experience`, `noPriorSkills`, optional `priorSkillsUnknown`, and ordered `skills`. Send a null version on first confirmation and the saved version when editing. Returns HTTP 200 with the committed `profile`, HTTP 422 with keyed `errors`, or HTTP 409 if the submitted version references an outdated snapshot. |
 
 The [plan handlers](http/handlers/plans.rs) use the storage functions above. All plan API endpoints send `Cache-Control: no-store`, including on errors. A storage failure returns HTTP 500 with `{"message":"Plan storage is unavailable."}`. The [plan tests](../tests/README.md#current-coverage) check both Inertia pages and the bearer API. The [profile API examples](../docs/03-skill-profile/02-expose-profile-api-and-catalog.md#http-contract) give the complete payload and response shapes. The [browser contract](../resources/README.md) covers creating, copying, and reopening a plan.
 

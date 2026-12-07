@@ -1,7 +1,9 @@
 use laravel::{Error, db};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+use crate::plans::lock_plan;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SkillLevel {
     Beginner,
@@ -48,15 +50,18 @@ pub struct ProfileInput {
 pub struct ConfirmedProfile {
     pub version: i32,
     no_prior_skills: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    prior_skills_unknown: bool,
     #[serde(flatten)]
     pub profile: ProfileInput,
 }
 
 impl ConfirmedProfile {
-    fn new(version: i32, profile: ProfileInput) -> Self {
+    fn new(version: i32, profile: ProfileInput, prior_skills_unknown: bool) -> Self {
         Self {
             version,
-            no_prior_skills: profile.skills.is_empty(),
+            no_prior_skills: profile.skills.is_empty() && !prior_skills_unknown,
+            prior_skills_unknown,
             profile,
         }
     }
@@ -73,6 +78,7 @@ struct ProfileRow {
     goal: String,
     experience: Option<String>,
     version: i32,
+    prior_skills_unknown: bool,
     catalog_id: Option<i64>,
     name: Option<String>,
     level: Option<String>,
@@ -80,7 +86,7 @@ struct ProfileRow {
 
 pub async fn load_profile(plan_id: i64) -> laravel::Result<Option<ConfirmedProfile>> {
     let rows = db::query!(
-        "SELECT p.goal, p.experience, p.version, s.catalog_id, s.name, s.level
+        "SELECT p.goal, p.experience, p.version, p.prior_skills_unknown, s.catalog_id, s.name, s.level
          FROM plan_profiles AS p
          LEFT JOIN plan_profile_skills AS s ON s.plan_id = p.plan_id
          WHERE p.plan_id = {plan_id}
@@ -92,6 +98,7 @@ pub async fn load_profile(plan_id: i64) -> laravel::Result<Option<ConfirmedProfi
         return Ok(None);
     };
     let version = first.version;
+    let prior_skills_unknown = first.prior_skills_unknown;
     let goal = first.goal.clone();
     let experience = first.experience.clone();
     let mut skills = Vec::with_capacity(rows.len());
@@ -118,6 +125,7 @@ pub async fn load_profile(plan_id: i64) -> laravel::Result<Option<ConfirmedProfi
             experience,
             skills,
         },
+        prior_skills_unknown,
     )))
 }
 
@@ -127,7 +135,17 @@ pub async fn save_profile(
     expected_version: Option<i32>,
     input: ProfileInput,
 ) -> laravel::Result<SaveProfileOutcome> {
+    save_profile_with_prior_skills(plan_id, expected_version, input, false).await
+}
+
+pub(crate) async fn save_profile_with_prior_skills(
+    plan_id: i64,
+    expected_version: Option<i32>,
+    input: ProfileInput,
+    prior_skills_unknown: bool,
+) -> laravel::Result<SaveProfileOutcome> {
     let version = db::transaction(async |tx| {
+        lock_plan(tx, plan_id).await?;
         let goal = input.goal.as_str();
         let experience = input.experience.as_deref();
         let version = match expected_version {
@@ -135,7 +153,8 @@ pub async fn save_profile(
                 db::query!(
                     tx,
                     "UPDATE plan_profiles
-                     SET goal = {goal}, experience = {experience}, version = version + 1
+                     SET goal = {goal}, experience = {experience}, version = version + 1,
+                         prior_skills_unknown = {prior_skills_unknown}
                      WHERE plan_id = {plan_id} AND version = {expected}
                      RETURNING version"
                 )
@@ -145,8 +164,8 @@ pub async fn save_profile(
             None => {
                 db::query!(
                     tx,
-                    "INSERT INTO plan_profiles (plan_id, goal, experience, version)
-                     VALUES ({plan_id}, {goal}, {experience}, 1)
+                    "INSERT INTO plan_profiles (plan_id, goal, experience, version, prior_skills_unknown)
+                     VALUES ({plan_id}, {goal}, {experience}, 1, {prior_skills_unknown})
                      ON CONFLICT (plan_id) DO NOTHING
                      RETURNING version"
                 )
@@ -182,7 +201,7 @@ pub async fn save_profile(
     .await?;
 
     Ok(match version {
-        Some(version) => SaveProfileOutcome::Saved(ConfirmedProfile::new(version, input)),
+        Some(version) => SaveProfileOutcome::Saved(ConfirmedProfile::new(version, input, prior_skills_unknown)),
         None => SaveProfileOutcome::Conflict,
     })
 }

@@ -13,6 +13,7 @@ pub fn routes(route: &mut Router) {
     route.middleware(no_store).group(|route| {
         route.post("/plans", plans::store);
         route.get("/plans/current", plans::current);
+        route.post("/plans/current/intake", plans::submit_intake);
         route.put("/plans/current/profile", profiles::save);
     });
 

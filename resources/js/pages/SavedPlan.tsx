@@ -1,16 +1,8 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import IntakeChat from '../intake/IntakeChat';
+import { fetchCurrentPlan, type SavedPlanData } from '../intake/api';
 import ProfilePanel from '../profiles/ProfilePanel';
 import type { CatalogSkill, ConfirmedProfile } from '../profiles/types';
-
-interface PlanMessage {
-    role: string;
-    body: string;
-}
-
-interface SavedPlanData {
-    messages: PlanMessage[];
-    profile: ConfirmedProfile | null;
-}
 
 type ConversationState =
     | { status: 'loading' | 'missing' | 'failed' }
@@ -23,13 +15,6 @@ function subscribeToFragment(onChange: () => void) {
 
 function readToken() {
     return window.location.hash.slice(1);
-}
-
-function fetchCurrentPlan(token: string, signal: AbortSignal) {
-    return fetch('/api/plans/current', {
-        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
-        signal,
-    });
 }
 
 export default function SavedPlan({ skillCatalog }: { skillCatalog: CatalogSkill[] }) {
@@ -53,6 +38,18 @@ function Conversation({ token, skillCatalog }: { token: string; skillCatalog: Ca
     const [attempt, setAttempt] = useState(0);
     const [copied, setCopied] = useState(false);
     const [manualLink, setManualLink] = useState('');
+    const [manual, setManual] = useState(false);
+
+    const updatePlan = useCallback((data: SavedPlanData) => {
+        setTranscript(current => {
+            if (current.status === 'ready' && current.profile && !data.profile) return current;
+            return { ...data, status: 'ready' };
+        });
+    }, []);
+
+    function profileSaved(profile: ConfirmedProfile) {
+        setTranscript(current => current.status === 'ready' ? { ...current, profile, intake: undefined } : current);
+    }
 
     useEffect(() => {
         if (!token) return;
@@ -112,24 +109,16 @@ function Conversation({ token, skillCatalog }: { token: string; skillCatalog: Ca
     }
     if (transcript.status !== 'ready') return <p role="status">Loading conversation…</p>;
 
+    const assistantDraft = manual ? undefined : transcript.intake?.draft ?? undefined;
     return (
         <>
-            <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-6" aria-labelledby="conversation">
-                <h2 id="conversation" className="text-xl font-semibold">Conversation</h2>
-                <ol className="space-y-4">
-                    {transcript.messages.map((message, index) => (
-                        <li key={index}>
-                            <span className="text-sm font-semibold text-teal-800">
-                                {message.role === 'learner' ? 'Learner' : message.role}
-                            </span>
-                            <p className="mt-1 whitespace-pre-wrap break-words">{message.body}</p>
-                        </li>
-                    ))}
-                </ol>
-            </section>
-            <ProfilePanel token={token} catalog={skillCatalog} initialProfile={transcript.profile}
-                initialGoal={transcript.messages.find(message => message.role === 'learner')?.body ?? ''}
-                loadLatestProfile={loadLatestProfile} />
+            <IntakeChat token={token} data={transcript} manual={manual} onUpdate={updatePlan} onManual={setManual} />
+            {(!transcript.intake || manual || assistantDraft) && (
+                <ProfilePanel key={manual ? 'manual' : 'chat'} token={token} catalog={skillCatalog}
+                    initialProfile={transcript.profile} assistantDraft={assistantDraft}
+                    initialGoal={transcript.messages.find(message => message.role === 'learner')?.body ?? ''}
+                    loadLatestProfile={loadLatestProfile} onSaved={profileSaved} />
+            )}
             <section aria-labelledby="path">
                 <h2 id="path" className="text-xl font-semibold">Learning path</h2>
                 <p className="mt-2 text-slate-700">Your learning path hasn’t been generated yet.</p>

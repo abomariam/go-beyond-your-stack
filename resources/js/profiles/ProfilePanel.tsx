@@ -1,32 +1,39 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import ProfileForm from './ProfileForm';
-import { skillLevels, type CatalogSkill, type ConfirmedProfile, type ProfileDraft, type SaveProfileRequest } from './types';
+import { skillLevels, type CatalogSkill, type ConfirmedProfile, type IntakeDraft, type ProfileDraft, type SaveProfileRequest } from './types';
 
 interface ProfilePanelProps {
     token: string;
     initialGoal: string;
     initialProfile: ConfirmedProfile | null;
+    assistantDraft?: IntakeDraft;
     catalog: CatalogSkill[];
     loadLatestProfile: (signal: AbortSignal) => Promise<ConfirmedProfile | null>;
+    onSaved: (profile: ConfirmedProfile) => void;
 }
 
 type Failure =
     | { kind: 'validation'; fields: Record<string, string> }
     | { kind: 'save' | 'conflict' | 'reload' | 'missing' };
 
-function makeDraft(initialGoal: string, profile: ConfirmedProfile | null): ProfileDraft {
+function makeDraft(initialGoal: string, profile: ConfirmedProfile | null, assistantDraft?: IntakeDraft): ProfileDraft {
+    const fields = profile ?? assistantDraft;
     return {
-        goal: profile?.goal ?? initialGoal,
-        experience: profile?.experience ?? '',
-        noPriorSkills: profile?.noPriorSkills ?? false,
+        goal: fields?.goal ?? initialGoal,
+        experience: fields?.experience ?? '',
+        noPriorSkills: fields?.noPriorSkills ?? false,
+        priorSkillsUnknown: fields?.priorSkillsUnknown ?? false,
         expectedVersion: profile?.version ?? null,
-        skills: profile?.skills.map((skill, key) => ({ ...skill, key })) ?? [],
+        skills: fields?.skills.map((skill, key) => ({
+            catalogId: skill.catalogId, name: skill.name, level: skill.level, key,
+            assumed: 'source' in skill && skill.source === 'assumed',
+        })) ?? [],
     };
 }
 
-export default function ProfilePanel({ token, initialGoal, initialProfile, catalog, loadLatestProfile }: ProfilePanelProps) {
+export default function ProfilePanel({ token, initialGoal, initialProfile, assistantDraft, catalog, loadLatestProfile, onSaved }: ProfilePanelProps) {
     const [profile, setProfile] = useState(initialProfile);
-    const [draft, setDraft] = useState(() => initialProfile ? null : makeDraft(initialGoal, null));
+    const [draft, setDraft] = useState(() => initialProfile ? null : makeDraft(initialGoal, null, assistantDraft));
     const [operation, setOperation] = useState<'save' | 'reload' | null>(null);
     const [failure, setFailure] = useState<Failure | null>(null);
     const [announcement, setAnnouncement] = useState('');
@@ -45,7 +52,7 @@ export default function ProfilePanel({ token, initialGoal, initialProfile, catal
 
     function showProfile(saved: ConfirmedProfile | null, message: string) {
         setProfile(saved);
-        setDraft(saved ? null : makeDraft(initialGoal, null));
+        setDraft(saved ? null : makeDraft(initialGoal, null, assistantDraft));
         setFailure(null);
         setAnnouncement(message);
         heading.current?.focus();
@@ -79,7 +86,10 @@ export default function ProfilePanel({ token, initialGoal, initialProfile, catal
             switch (response.status) {
                 case 200: {
                     const { profile: saved } = await response.json() as { profile: ConfirmedProfile };
-                    if (!controller.signal.aborted) showProfile(saved, 'Profile confirmed.');
+                    if (!controller.signal.aborted) {
+                        showProfile(saved, 'Profile confirmed.');
+                        onSaved(saved);
+                    }
                     break;
                 }
                 case 422: {
@@ -183,7 +193,7 @@ export default function ProfilePanel({ token, initialGoal, initialProfile, catal
                         <div>
                             <dt className="font-medium">Skills</dt>
                             <dd>
-                                {profile.noPriorSkills ? 'No prior skills' : (
+                                {profile.priorSkillsUnknown ? 'Prior skills unknown' : profile.noPriorSkills ? 'No prior skills' : (
                                     <ul className="divide-y divide-slate-100">
                                         {profile.skills.map(skill => (
                                             <li key={skill.catalogId ?? skill.name} className="flex flex-wrap items-baseline justify-between gap-x-4 py-2">
