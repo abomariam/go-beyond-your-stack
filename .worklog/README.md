@@ -78,5 +78,5 @@ git log --oneline -- .worklog/README.md
 - **Choice:** Plan one PostgreSQL profile per saved plan with ordered skills. Extend the current plan read and use a version-checked profile save. Prefill the goal, keep blank experience unknown, require explicit confirmation for zero skills, and recognize unique exact catalog names case-insensitively.
 - **Why:** A single read restores the conversation and its confirmed profile. Version checks protect a newer edit. The form records the learner's own wording and gives known skills stable catalog IDs.
 - **Agent's role:** The agent offered alternatives. The participant selected the combined read, form defaults, and catalog matching rules and approved the three-task split.
-- **Commits:** Pending commit.
+- **Commits:** `09116e9`.
 - **Looking back:** PostgreSQL tests verified atomic writes and stale-version rejection. Chromium confirmed keyboard catalog selection, private-link review, draft recovery after failed saves, and isolation when switching plan links.
