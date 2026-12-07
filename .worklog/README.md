@@ -90,7 +90,7 @@ git log --oneline -- .worklog/README.md
 - **Choice:** Use a dedicated OpenAI Responses client with strict output schemas. Intake asks focused questions or proposes an editable draft. On explicit opt-out, preserve unknowns and label suggested levels. Future planning starts from the confirmed profile.
 - **Why:** Confirmation lets learners correct model output before it affects the path, including when they choose to proceed with incomplete information.
 - **Agent's role:** The participant selected OpenAI and `gpt-6.2-sol`, requested a separate client, proposed distinct intake and planning roles, and approved explicit opt-out and draft review.
-- **Commits:** Pending.
+- **Commits:** `9c379fa`.
 - **Looking back:** Chromium verified two live GPT-6.2 Sol conversations. The FastAPI draft preserved the learner’s stated experience and levels. The Gleam draft preserved unknowns after an explicit opt-out and reopened in a private window. Fixed replies also verified labeled suggested levels.
 
 ### D7. Save intake turns before calling the provider
@@ -102,5 +102,5 @@ git log --oneline -- .worklog/README.md
 - **Choice:** Save the conversation first and start chat automatically on the saved page. PostgreSQL stores the transcript and validated draft. An expiring claim identifies the active attempt. Retry uses the same saved learner message.
 - **Why:** Calls can fail or outlast a browser visit. A short database transaction establishes which attempt may publish a reply while another tab can still open the plan or confirm a profile.
 - **Agent's role:** The participant requested automatic start and approved reopening saved drafts. The agent implemented the claim, retry, and manual fallback.
-- **Commits:** Pending.
+- **Commits:** `9c379fa`.
 - **Looking back:** PostgreSQL tests verified retry without duplicate messages, expired-claim recovery, and draft persistence. Chromium verified manual confirmation during a no-key failure and draft reopening with a fixed reply.
