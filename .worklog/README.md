@@ -66,5 +66,5 @@ git log --oneline -- .worklog/README.md
 - **Choice:** Store a unique SHA-256 digest and create the plan and opening learner message atomically. The browser link carries the raw token in the fragment and uses a bearer header for lookup.
 - **Why:** A copied link works across browsers. Keeping its token in the fragment keeps it out of traced request paths and web-session URL history at the cost of a separate transcript request.
 - **Agent's role:** The participant requested one link per conversation and approved the fragment design. The agent implemented storage and used the locked `rand` crate because Laravel Rust 0.2.0 exposes its fallible random-string helper only internally.
-- **Commits:** Pending.
+- **Commits:** `9ed0458`.
 - **Looking back:** PostgreSQL and HTTP tests verified atomic creation and isolated reads. Chromium reopened a copied link in a fresh session, switched conversations during a delayed read, and recovered from a failed lookup. Issued tokens were absent from request URLs, app logs, and decoded sessions for the walkthrough.
