@@ -4,6 +4,18 @@
 
 **Starting point.** Open a saved conversation from [02](02-plan-links.md) or insert one synthetic plan directly in the test database. Use manual input for every check.
 
+## Implementation tasks
+
+Review the tasks in order. Each has an independent verification point.
+
+| Task | Result to review |
+|---|---|
+| [1. Store confirmed profiles](03-skill-profile/01-store-confirmed-profiles.md) | PostgreSQL round-trips one profile and its ordered skills per plan. A failed or stale edit preserves the previous profile. |
+| [2. Expose the profile API and skill catalog](03-skill-profile/02-expose-profile-api-and-catalog.md) | A bearer client opens and confirms a profile, receives field-level validation, and can distinguish an edit conflict from a failed save. |
+| [3. Confirm and edit profiles in the browser](03-skill-profile/03-confirm-and-edit-profiles-in-the-browser.md) | A learner manually enters a profile, sees it in review mode, cancels or saves an edit, and reopens the saved values from the plan link. |
+
+The chosen storage and profile API are recorded in [D5](../.worklog/README.md#d5-store-one-confirmed-profile-per-plan). The milestone is complete when the browser acceptance checks pass using synthetic data and manual entry.
+
 ## Build
 
 - Capture a free-text goal, relevant experience, and a list of skills with learner-confirmed levels. Offer understandable levels such as beginner, intermediate, and advanced. Allow a learner to explicitly start with no experience.

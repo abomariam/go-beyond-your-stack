@@ -68,3 +68,15 @@ git log --oneline -- .worklog/README.md
 - **Agent's role:** The participant requested one link per conversation and approved the fragment design. The agent implemented storage and used the locked `rand` crate because Laravel Rust 0.2.0 exposes its fallible random-string helper only internally.
 - **Commits:** `9ed0458`.
 - **Looking back:** PostgreSQL and HTTP tests verified atomic creation and isolated reads. Chromium reopened a copied link in a fresh session, switched conversations during a delayed read, and recovered from a failed lookup. Issued tokens were absent from request URLs, app logs, and decoded sessions for the walkthrough.
+
+### D5. Store one confirmed profile per plan
+
+- **When:** Day 3
+- **Area:** Skill profile storage, API, and manual confirmation
+- **Context:** A learner needs to confirm a free-form goal and skills, then reopen or edit them through the existing plan link.
+- **Options considered:** Extend the current plan read or add a dedicated profile read. Start with the opening message or an empty goal. Recognize exact catalog names or link only explicitly selected suggestions.
+- **Choice:** Plan one PostgreSQL profile per saved plan with ordered skills. Extend the current plan read and use a version-checked profile save. Prefill the goal, keep blank experience unknown, require explicit confirmation for zero skills, and recognize unique exact catalog names case-insensitively.
+- **Why:** A single read restores the conversation and its confirmed profile. Version checks protect a newer edit. The form records the learner's own wording and gives known skills stable catalog IDs.
+- **Agent's role:** The agent offered alternatives. The participant selected the combined read, form defaults, and catalog matching rules and approved the three-task split.
+- **Commits:** Pending commit.
+- **Looking back:** PostgreSQL tests verified atomic writes and stale-version rejection. Chromium confirmed keyboard catalog selection, private-link review, draft recovery after failed saves, and isolation when switching plan links.

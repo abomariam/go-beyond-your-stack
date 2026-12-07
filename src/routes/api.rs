@@ -2,7 +2,10 @@ use laravel::{db, http::StatusCode, prelude::*};
 use serde_json::json;
 use std::time::Duration;
 
-use crate::http::{handlers::plans, middleware::no_store};
+use crate::http::{
+    handlers::{plans, profiles},
+    middleware::no_store,
+};
 
 pub fn routes(route: &mut Router) {
     route.get("/version", async || Json(json!({ "laravel": laravel::VERSION })));
@@ -10,6 +13,7 @@ pub fn routes(route: &mut Router) {
     route.middleware(no_store).group(|route| {
         route.post("/plans", plans::store);
         route.get("/plans/current", plans::current);
+        route.put("/plans/current/profile", profiles::save);
     });
 
     route.fallback(async || laravel::abort(404));

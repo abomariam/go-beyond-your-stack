@@ -4,7 +4,7 @@
 
 A developer describes their current skills and a goal in chat, checks what the app understood, and gets an ordered set of exercises they can work through. The goal can be a role, project, or new stack. The learner can return through the plan's link, record progress, or ask for a different path as their needs change.
 
-This is the planned product. The current workspace at `/` shows a scripted conversation, confirmed sample profile, gap analysis, and three exercises with local progress and reset. The [project README](../README.md) covers the hackathon brief and local setup.
+This is the planned product. The workspace at `/` shows a scripted conversation, confirmed sample profile, gap analysis, and three exercises with local progress and reset. From **New plan**, a learner can save a conversation and confirm a skill profile that reopens through the plan link. The [project README](../README.md) covers the hackathon brief and local setup.
 
 ### The learner's experience
 
@@ -19,7 +19,7 @@ This is the planned product. The current workspace at `/` shows a scripted conve
 
 | Component | Responsibility and handoff |
 |---|---|
-| React and Inertia | Render chat, editable profile, gap summary, tasks, revision preview, and progress from Laravel page props. Send learner actions to same-origin routes and display the saved result or a recoverable error. |
+| React and Inertia | Render chat, editable profile, gap summary, tasks, revision preview, and progress. The saved-plan page receives the public skill catalog through Inertia and loads the conversation and profile through the bearer API. Send learner actions to same-origin routes and display the saved result or a recoverable error. |
 | Laravel Rust | Resolve the plan link, load its state, coordinate model calls, validate proposed changes, compute task eligibility, and save accepted updates. The server owns task identity and progress. |
 | Skill catalog | Supply stable names and IDs from the [starter graph](../skills.json). Parent links describe a taxonomy. The planner determines teaching prerequisites from the goal and outcomes. New skills can be represented in the plan. |
 | LLM provider | Interpret free text, ask focused questions, propose goal requirements and transferable skills, draft exercises, and suggest revisions. A configured provider handles live requests. Fixed responses make individual capabilities testable. Provider choice is open. |

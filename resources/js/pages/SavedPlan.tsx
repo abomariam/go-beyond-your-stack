@@ -1,13 +1,20 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import ProfilePanel from '../profiles/ProfilePanel';
+import type { CatalogSkill, ConfirmedProfile } from '../profiles/types';
 
 interface PlanMessage {
     role: string;
     body: string;
 }
 
-type Transcript =
+interface SavedPlanData {
+    messages: PlanMessage[];
+    profile: ConfirmedProfile | null;
+}
+
+type ConversationState =
     | { status: 'loading' | 'missing' | 'failed' }
-    | { status: 'ready'; messages: PlanMessage[] };
+    | ({ status: 'ready' } & SavedPlanData);
 
 function subscribeToFragment(onChange: () => void) {
     window.addEventListener('hashchange', onChange);
@@ -18,7 +25,14 @@ function readToken() {
     return window.location.hash.slice(1);
 }
 
-export default function SavedPlan() {
+function fetchCurrentPlan(token: string, signal: AbortSignal) {
+    return fetch('/api/plans/current', {
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+        signal,
+    });
+}
+
+export default function SavedPlan({ skillCatalog }: { skillCatalog: CatalogSkill[] }) {
     const token = useSyncExternalStore(subscribeToFragment, readToken, () => null);
     return (
         <main className="min-h-screen bg-slate-50 px-5 py-12 text-slate-900">
@@ -27,14 +41,15 @@ export default function SavedPlan() {
                     <h1 className="text-4xl font-semibold tracking-tight">Saved plan</h1>
                     <a href="/plans/new" className="font-medium text-teal-800 underline">New plan</a>
                 </header>
-                {token === null ? <p role="status">Loading conversation…</p> : <Conversation key={token} token={token} />}
+                {token === null ? <p role="status">Loading conversation…</p> :
+                    <Conversation key={token} token={token} skillCatalog={skillCatalog} />}
             </div>
         </main>
     );
 }
 
-function Conversation({ token }: { token: string }) {
-    const [transcript, setTranscript] = useState<Transcript>({ status: token ? 'loading' : 'missing' });
+function Conversation({ token, skillCatalog }: { token: string; skillCatalog: CatalogSkill[] }) {
+    const [transcript, setTranscript] = useState<ConversationState>({ status: token ? 'loading' : 'missing' });
     const [attempt, setAttempt] = useState(0);
     const [copied, setCopied] = useState(false);
     const [manualLink, setManualLink] = useState('');
@@ -43,17 +58,14 @@ function Conversation({ token }: { token: string }) {
         if (!token) return;
         const controller = new AbortController();
         async function load() {
-            let result: Transcript;
+            let result: ConversationState;
             try {
-                const response = await fetch('/api/plans/current', {
-                    headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
-                    signal: controller.signal,
-                });
+                const response = await fetchCurrentPlan(token, controller.signal);
                 if (response.status === 404) {
                     result = { status: 'missing' };
                 } else if (response.ok) {
-                    const { messages } = await response.json();
-                    result = { status: 'ready', messages };
+                    const data = await response.json() as SavedPlanData;
+                    result = { ...data, status: 'ready' };
                 } else {
                     result = { status: 'failed' };
                 }
@@ -65,6 +77,13 @@ function Conversation({ token }: { token: string }) {
         void load();
         return () => controller.abort();
     }, [token, attempt]);
+
+    async function loadLatestProfile(signal: AbortSignal) {
+        const response = await fetchCurrentPlan(token, signal);
+        if (!response.ok) throw new Error('Could not load the current plan');
+        const { profile } = await response.json() as SavedPlanData;
+        return profile;
+    }
 
     async function copyLink() {
         const link = new URL('/plans/view', window.location.origin);
@@ -108,12 +127,15 @@ function Conversation({ token }: { token: string }) {
                     ))}
                 </ol>
             </section>
+            <ProfilePanel token={token} catalog={skillCatalog} initialProfile={transcript.profile}
+                initialGoal={transcript.messages.find(message => message.role === 'learner')?.body ?? ''}
+                loadLatestProfile={loadLatestProfile} />
             <section aria-labelledby="path">
                 <h2 id="path" className="text-xl font-semibold">Learning path</h2>
                 <p className="mt-2 text-slate-700">Your learning path hasn’t been generated yet.</p>
             </section>
             <section className="space-y-3 border-t border-slate-200 pt-5" aria-label="Plan link">
-                <p className="text-sm text-slate-700">Keep this link to return to your plan. Anyone with it can access the conversation.</p>
+                <p className="text-sm text-slate-700">Keep this link to return to your plan. Anyone with it can read the conversation and edit the profile.</p>
                 <button type="button" onClick={copyLink} className="rounded-md bg-teal-800 px-4 py-2 font-medium text-white">
                     Copy plan link
                 </button>

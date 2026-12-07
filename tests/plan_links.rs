@@ -6,12 +6,21 @@ const CURRENT: &str = "/api/plans/current";
 #[laravel::test]
 async fn plan_pages_open_without_credentials(app: Application) {
     for (path, component) in [("/plans/new", "NewPlan"), ("/plans/view", "SavedPlan")] {
-        app.get(path)
+        let page = app
+            .get(path)
             .header("X-Inertia", "true")
             .await
             .assert_ok()
-            .assert_inertia()
-            .component(component);
+            .assert_inertia();
+        page.component(component);
+        if component == "SavedPlan" {
+            let catalog = page
+                .prop("skillCatalog")
+                .and_then(serde_json::Value::as_array)
+                .expect("skill catalog");
+            assert!(catalog.contains(&json!({ "id": 377, "name": "REST API" })));
+            assert!(page.prop("profile").is_none());
+        }
     }
 }
 
@@ -50,7 +59,7 @@ async fn bearer_links_reopen_independent_conversations_without_a_session(app: Ap
             .await
             .assert_ok()
             .assert_header("cache-control", "no-store")
-            .assert_exact_json(json!({ "messages": [{ "role": "learner", "body": body }] }));
+            .assert_exact_json(json!({ "messages": [{ "role": "learner", "body": body }], "profile": null }));
     }
     app.assert_database_count("plans", 2).await;
     app.assert_database_count("plan_messages", 2).await;
