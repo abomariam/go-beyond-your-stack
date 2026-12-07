@@ -150,7 +150,7 @@ git log --oneline -- .worklog/README.md
 - **Choice:** Generate automatically from a current saved analysis. Finish a covered goal with an empty path and no model call. Preserve a saved path and flag it when the analysis or profile changes.
 - **Why:** The learner gets exercises without another action. Separately saving the analysis keeps it available when generation fails. A later analysis cannot silently replace saved work.
 - **Agent's role:** The participant chose automatic generation and asked to keep the saved path visible.
-- **Commits:** Pending.
+- **Commits:** `805c427`.
 - **Looking back:** Live FastAPI chat created the first path automatically. Correcting Python experience updated the gaps and kept the exercises visible with their original IDs and an older-analysis notice.
 
 ### D12. Validate dependencies and assign task identities on the server
@@ -162,5 +162,5 @@ git log --oneline -- .worklog/README.md
 - **Choice:** Check full gap coverage, positive estimates, and an acyclic dependency graph. Save ordered task rows and prerequisite references together, using database-generated task IDs and the source analysis revision.
 - **Why:** Reloading restores a complete, ordered path. The task IDs and prerequisites are available for server-side progress checks in the next milestone.
 - **Agent's role:** The agent designed validation and storage for the agreed generation behavior.
-- **Commits:** Pending.
+- **Commits:** `805c427`.
 - **Looking back:** Fixed replies verified coverage and dependency rejection, ordered saves, and recovery after an expired attempt. Live FastAPI and Gleam paths had observable outcomes, and reopening the FastAPI link preserved the order and next exercise.
