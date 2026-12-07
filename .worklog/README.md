@@ -42,7 +42,7 @@ git log --oneline -- .worklog/README.md
 - **Choice:** Serve the sample at `/` and the connection check at `/setup`. A goal button reveals one fixed conversation in React state.
 - **Why:** Learners open directly into the workspace. The synthetic conversation can be reviewed repeatedly without a provider or a saved plan, and developers retain a dedicated readiness screen.
 - **Agent's role:** The agent outlined the route and interaction options. The participant chose the two routes and requested that selecting the goal reveal the example.
-- **Commits:** Pending.
+- **Commits:** Implemented in `4eadcc8`. Its message includes `Decision: D2` directly below the subject, in the same paragraph. Git reports an empty trailer block.
 - **Looking back:** Pending.
 
 ### D3. Count practiced and already-known exercises separately
@@ -54,5 +54,17 @@ git log --oneline -- .worklog/README.md
 - **Choice:** Count completed, already known, and remaining separately. Both completed and already known satisfy prerequisites. Derive the first eligible exercise from the ordered list and these statuses.
 - **Why:** A learner can move past familiar material while the completed count still measures exercises practiced. Blocked exercises count toward the remaining work.
 - **Agent's role:** The participant clarified the meaning of skipping during planning. The agent implemented the summary and guarded task updates in two reviewable steps.
-- **Commits:** Pending.
+- **Commits:** Implemented in `4eadcc8`. The same message includes `Decision: D3` in the subject paragraph.
 - **Looking back:** In the browser walkthrough, marking A already known unlocked B. Completing B and C finished the sample with two completed and one already known. Reset kept the exchange visible.
+
+### D4. Resolve plan links by token digest
+
+- **When:** Day 3
+- **Area:** Conversation storage and revisit links
+- **Context:** A learner needs independent goals that reopen in another browser. Anyone with a link can access its plan.
+- **Options considered:** Account or session ownership, a bearer token in the URL path, or a token in the URL fragment sent to a fixed API endpoint.
+- **Choice:** Store a unique SHA-256 digest and create the plan and opening learner message atomically. The browser link carries the raw token in the fragment and uses a bearer header for lookup.
+- **Why:** A copied link works across browsers. Keeping its token in the fragment keeps it out of traced request paths and web-session URL history at the cost of a separate transcript request.
+- **Agent's role:** The participant requested one link per conversation and approved the fragment design. The agent implemented storage and used the locked `rand` crate because Laravel Rust 0.2.0 exposes its fallible random-string helper only internally.
+- **Commits:** Pending.
+- **Looking back:** PostgreSQL and HTTP tests verified atomic creation and isolated reads. Chromium reopened a copied link in a fresh session, switched conversations during a delayed read, and recovered from a failed lookup. Issued tokens were absent from request URLs, app logs, and decoded sessions for the walkthrough.

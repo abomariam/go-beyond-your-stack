@@ -14,7 +14,12 @@ export default function Workspace() {
             <div className="mx-auto max-w-5xl">
                 <header className="mb-8 border-b border-slate-200 pb-6">
                     <p className="text-sm font-semibold text-teal-800">Go Beyond Your Stack</p>
-                    <h1 className="mt-2 text-4xl font-semibold tracking-tight">Sample workspace</h1>
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-4">
+                        <h1 className="text-4xl font-semibold tracking-tight">Sample workspace</h1>
+                        <a href="/plans/new" className="rounded-md bg-teal-800 px-4 py-2 font-medium text-white">
+                            New plan
+                        </a>
+                    </div>
                 </header>
                 <div className="grid items-start gap-5 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
                     <SampleChat revealed={revealed} onSelectGoal={() => setRevealed(true)} />

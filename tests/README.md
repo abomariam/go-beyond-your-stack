@@ -1,9 +1,12 @@
 # Integration tests
 
-`tests/` covers the Laravel Rust app through its HTTP interface. The scaffold checks run in the Compose development environment recorded in [D1](../.worklog/README.md#d1-run-laravel-rust-with-compose-and-laravel-dev).
+`tests/` covers the Laravel Rust HTTP interface and plan storage. The checks run in the Compose development environment recorded in [D1](../.worklog/README.md#d1-run-laravel-rust-with-compose-and-laravel-dev).
 
 ## Current coverage
 
+- The page-route check in [`plan_links.rs`](plan_links.rs) opens `/plans/new` and `/plans/view` without a credential and asserts their Inertia components. The [browser walkthrough](../docs/02-plan-links/03-start-copy-and-revisit-in-the-browser.md#browser-acceptance) covers the subsequent bearer lookup, copying, private-window access, fragment changes, and retry.
+- [`plan_storage.rs`](plan_storage.rs) exercises the [storage functions](../src/README.md#plan-storage) in PostgreSQL. It checks the issued token shape and stored digests, message order and isolation across two plans, missing-token results, and rollback when PostgreSQL rejects a message containing NUL. Run `docker compose exec app cargo test --locked --test plan_storage` for this slice.
+- [`plan_links.rs`](plan_links.rs) exercises the [create and read endpoints](../src/README.md#http-contract) through the normal router. It creates two goals, reopens each using only its bearer header, repeats a read, and checks the exact transcript and row counts. It covers field validation, rejected JSON requests, missing and unknown credentials, generic storage failures, and cache headers. The read-failure check renames a table inside the isolated test transaction. Run `docker compose exec app cargo test --locked --test plan_links`.
 - [`api.rs`](api.rs) checks that `GET /api/version` returns HTTP 200 and the framework version in JSON.
 - [`workspace.rs`](workspace.rs) checks that `GET /` renders `Workspace`. [`welcome.rs`](welcome.rs) checks that `GET /setup` renders `Welcome`. Both send the Inertia request header and assert HTTP 200 and the exact component name. The [frontend contract](../resources/README.md#working-rules) covers keyboard goal selection, reload, and the connection retry.
 - [`src/testing.rs`](../src/testing.rs) builds from the application's normal configuration and calls `refresh_database()`. It uses memory for cache and sessions, executes queued jobs synchronously, and substitutes local logging or discard behavior for external notifications and broadcasting.

@@ -4,9 +4,21 @@
 
 **Starting point.** Use a minimal Inertia page or the workspace from [01](01-workspace.md). An empty migrated test database is sufficient. This slice serves the saved conversation before planning is available.
 
+## Implementation tasks
+
+Review the changes in order. Each task has its own verification point.
+
+| Task | Result to review |
+|---|---|
+| [1. Store the opening conversation](02-plan-links/01-store-the-opening-conversation.md) | A PostgreSQL test saves one plan and its first message together, resolves the digest, and proves a failed write rolls back. |
+| [2. Create and resolve plan links](02-plan-links/02-create-and-resolve-plan-links.md) | Two HTTP clients can create and reopen independent conversations using only their respective bearer links. |
+| [3. Start, copy, and revisit in the browser](02-plan-links/03-start-copy-and-revisit-in-the-browser.md) | From the sample at `/`, start a real plan at `/plans/new`, copy its link, and reopen it in a private window. |
+
 ## Planning rationale
 
 We considered browser sessions and accounts. The participant asked for one unique link per conversation so learners can return to several independent goals without signing in. A learner must keep the link, and anyone who has it can update that plan.
+
+The chosen link shape is `/plans/view#<token>`. Laravel Rust can trace the request path, and the web session middleware can remember a visited URL. Browsers omit the fragment when requesting the page. React then sends the token in an authorization header to a fixed API endpoint, where Rust resolves the plan. A fresh visit therefore takes a page request and a transcript request.
 
 ## Build
 
