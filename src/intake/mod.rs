@@ -122,7 +122,9 @@ async fn ask(messages: &[PlanMessage]) -> Result<Reply, ResponseError> {
     match (reply.kind, reply.question, reply.draft) {
         (ReplyKind::Question, Some(question), None) => Ok(Reply::Question(nonblank(question)?)),
         (ReplyKind::Draft, None, Some(draft)) => Ok(Reply::Draft(draft.validate()?)),
-        _ => Err(ResponseError::InvalidReply),
+        _ => Err(ResponseError::InvalidReply(
+            "intake reply contains conflicting question and draft fields",
+        )),
     }
 }
 
@@ -131,17 +133,24 @@ impl ModelDraft {
         let goal = nonblank(self.goal)?;
         let experience = self.experience.map(nonblank).transpose()?;
         let prior_skills_unknown = self.skills.is_empty() && !self.no_prior_skills;
-        if (self.no_prior_skills && !self.skills.is_empty())
-            || (!self.proceeds_with_unknowns && (prior_skills_unknown || experience.is_none() && !self.no_prior_skills))
-        {
-            return Err(ResponseError::InvalidReply);
+        if self.no_prior_skills && !self.skills.is_empty() {
+            return Err(ResponseError::InvalidReply(
+                "intake draft declares no prior skills while listing skills",
+            ));
+        }
+        if !self.proceeds_with_unknowns && (prior_skills_unknown || experience.is_none() && !self.no_prior_skills) {
+            return Err(ResponseError::InvalidReply(
+                "intake draft omitted skills or experience before the learner opted out",
+            ));
         }
         let mut catalog_ids = HashSet::new();
         let mut custom_names = HashSet::new();
         let mut skills = Vec::with_capacity(self.skills.len());
         for skill in self.skills {
             if matches!(skill.source, LevelSource::Assumed) && !self.proceeds_with_unknowns {
-                return Err(ResponseError::InvalidReply);
+                return Err(ResponseError::InvalidReply(
+                    "intake draft suggests a skill level before the learner opted out",
+                ));
             }
             let mut name = nonblank(skill.name)?;
             let catalog_id = skill_catalog::matching_name(&name, None).map(|entry| {
@@ -153,7 +162,7 @@ impl ModelDraft {
                 None => custom_names.insert(name.to_lowercase()),
             };
             if !unique {
-                return Err(ResponseError::InvalidReply);
+                return Err(ResponseError::InvalidReply("intake draft contains a duplicate skill"));
             }
             skills.push(DraftSkill {
                 name,
@@ -175,7 +184,9 @@ impl ModelDraft {
 fn nonblank(value: String) -> Result<String, ResponseError> {
     let value = value.trim();
     if value.is_empty() || value.contains('\0') {
-        return Err(ResponseError::InvalidReply);
+        return Err(ResponseError::InvalidReply(
+            "intake reply contains a blank or invalid text field",
+        ));
     }
     Ok(value.to_owned())
 }

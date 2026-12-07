@@ -6,6 +6,12 @@ pub fn create() -> Application {
     configure().create()
 }
 
+pub fn with_openai_fixture() -> Application {
+    configure()
+        .with_envs([("OPENAI_API_KEY", "fixture-key"), ("OPENAI_MODEL", "gpt-6.2-sol")])
+        .create()
+}
+
 pub fn configure() -> ApplicationBuilder {
     crate::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))

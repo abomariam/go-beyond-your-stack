@@ -6,7 +6,7 @@ use sha2::{Digest, Sha256};
 
 const TOKEN_LENGTH: usize = 43;
 
-#[derive(db::FromRow, serde::Serialize)]
+#[derive(db::FromRow, serde::Deserialize, serde::Serialize)]
 pub struct PlanMessage {
     pub role: String,
     pub body: String,

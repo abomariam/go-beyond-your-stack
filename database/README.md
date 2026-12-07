@@ -37,6 +37,12 @@ The [intake migration](migrations/2026_12_07_000002_create_plan_intakes.rs) adds
 
 The [Rust intake service](../src/intake/README.md) uses the parent plan lock to serialize turn claims, reply writes, and profile confirmation. The provider call runs after the claim transaction commits. A finish transaction commits the assistant message and draft together if the lease and attempt still match. See [D7](../.worklog/README.md#d7-save-intake-turns-before-calling-the-provider).
 
+## Gap chat and analysis
+
+The [gap migration](migrations/2026_12_07_000003_create_gap_analysis.rs) adds two tables keyed by confirmed plan. `plan_gap_chats` tracks the first learner message after confirmation, latest turn, and expiring attempt. `plan_gap_analyses` stores one validated result per plan, with its original goal, source profile version, and stable requirement IDs. Both phases of chat append text to `plan_messages`.
+
+The [gap service](../src/gaps/README.md) commits a learner message before calling the provider. A valid reply, any profile correction, and the refreshed analysis commit together after the service checks the claim and profile version. Refresh failures leave the previous analysis row in place. See [D8](../.worklog/README.md#d8-drive-gap-analysis-from-learner-chat) and [D9](../.worklog/README.md#d9-verify-gap-evidence-and-bind-results-to-profile-versions).
+
 ## Working rules
 
 - Extend an existing database with a new migration. Keep model fields and their migrations aligned, including nullability and unique constraints.

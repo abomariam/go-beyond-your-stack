@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import GapSummary from '../gaps/GapSummary';
 import IntakeChat from '../intake/IntakeChat';
 import { fetchCurrentPlan, type SavedPlanData } from '../intake/api';
 import ProfilePanel from '../profiles/ProfilePanel';
@@ -42,7 +43,9 @@ function Conversation({ token, skillCatalog }: { token: string; skillCatalog: Ca
 
     const updatePlan = useCallback((data: SavedPlanData) => {
         setTranscript(current => {
-            if (current.status === 'ready' && current.profile && !data.profile) return current;
+            if (current.status === 'ready' && current.profile && (!data.profile || current.profile.version > data.profile.version)) {
+                return { ...data, profile: current.profile, intake: undefined, status: 'ready' };
+            }
             return { ...data, status: 'ready' };
         });
     }, []);
@@ -119,6 +122,7 @@ function Conversation({ token, skillCatalog }: { token: string; skillCatalog: Ca
                     initialGoal={transcript.messages.find(message => message.role === 'learner')?.body ?? ''}
                     loadLatestProfile={loadLatestProfile} onSaved={profileSaved} />
             )}
+            {transcript.profile && <GapSummary analysis={transcript.analysis} profileVersion={transcript.profile.version} />}
             <section aria-labelledby="path">
                 <h2 id="path" className="text-xl font-semibold">Learning path</h2>
                 <p className="mt-2 text-slate-700">Your learning path hasn’t been generated yet.</p>

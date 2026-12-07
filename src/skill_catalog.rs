@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 pub(crate) struct CatalogSkill {
     pub id: i64,
     pub name: String,
+    #[serde(default, skip_serializing)]
+    pub parent_id: Option<i64>,
 }
 
 static SKILLS: LazyLock<Vec<CatalogSkill>> = LazyLock::new(|| {

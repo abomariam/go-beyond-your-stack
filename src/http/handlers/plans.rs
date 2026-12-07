@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use crate::profiles::load_profile;
 use crate::skill_catalog;
 use crate::{
-    intake,
+    gaps, intake,
     plans::{create_plan_with_intake, load_plan_messages, resolve_plan_id},
 };
 
@@ -68,17 +68,53 @@ pub async fn submit_intake(headers: HeaderMap, Json(input): Json<Value>) -> Plan
     current_data(plan_id, status).await
 }
 
+pub async fn submit_chat(headers: HeaderMap, Json(input): Json<Value>) -> PlanResponse {
+    let plan_id = match current_plan_id(&headers).await {
+        Ok(plan_id) => plan_id,
+        Err(response) => return response,
+    };
+    let Some(action) = serde_json::from_value::<gaps::Action>(input)
+        .ok()
+        .filter(gaps::Action::valid)
+    else {
+        return (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(json!({ "message": "Enter a valid message or retry the last message." })),
+        );
+    };
+    let status = match gaps::submit(plan_id, action).await {
+        Ok(true) => StatusCode::OK,
+        Ok(false) => StatusCode::CONFLICT,
+        Err(_) => return storage_error(),
+    };
+    current_data(plan_id, status).await
+}
+
 async fn current_data(plan_id: i64, status: StatusCode) -> PlanResponse {
     let Ok(profile) = load_profile(plan_id).await else {
         return storage_error();
     };
-    let intake = if profile.is_none() {
-        match intake::load(plan_id).await {
-            Ok(intake) => intake,
-            Err(_) => return storage_error(),
+    if let Some(mut profile) = profile {
+        let Ok(workspace) = gaps::load_workspace(plan_id).await else {
+            return storage_error();
+        };
+        if workspace.profile_version != profile.version {
+            let Ok(Some(latest)) = load_profile(plan_id).await else {
+                return storage_error();
+            };
+            profile = latest;
         }
-    } else {
-        None
+        let mut data = json!({ "messages": workspace.messages, "profile": profile });
+        if let Some(chat) = workspace.chat {
+            data["chat"] = json!(chat);
+        }
+        if let Some(analysis) = workspace.analysis {
+            data["analysis"] = json!(analysis);
+        }
+        return (status, Json(data));
+    }
+    let Ok(intake) = intake::load(plan_id).await else {
+        return storage_error();
     };
     let Ok(messages) = load_plan_messages(plan_id).await else {
         return storage_error();

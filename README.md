@@ -64,6 +64,8 @@ Fill in `POSTGRES_PASSWORD` with a hex password, which you can generate with `op
 
 For chat intake, set `OPENAI_API_KEY` in the local `.env`. The app uses `OPENAI_MODEL=gpt-6.2-sol` by default. If you add the key to a running setup, apply it with `docker compose up -d app`. The sample and manual profile entry also work without a provider key.
 
+For local debugging with synthetic messages, set `OPENAI_LOG_RAW_RESPONSE=true` in `.env` and recreate the app with `docker compose up -d --no-build --no-deps app`. Use `docker compose logs -f app` to see the provider response body and the separate validation reason. The response body can contain learning details from the conversation. Set the flag back to false and recreate the app when finished. The flag only takes effect with `APP_ENV=local`.
+
 Run the migrations once, then start the app.
 
 ```sh
@@ -73,7 +75,9 @@ docker compose up
 
 Open the [sample workspace](http://127.0.0.1:8000) and choose **Try the FastAPI book API goal**. Follow **Why this path?** to see how the sample learner's REST experience transfers. Mark exercise A **Already know this**, then mark B and C **Done** as they unlock. **Reset sample** clears practice progress and keeps the conversation open. Reloading returns to goal selection. The [setup page](http://127.0.0.1:8000/setup) checks whether Laravel can query the migrated database and lets you retry.
 
-To save your own conversation, choose **New plan** at the top of the workspace. Enter a goal such as “Learn FastAPI” and select **Start plan**. Chat starts when the saved plan opens. Answer the assistant’s question or ask it to continue with what you shared. Review the draft, make any corrections, and select **Confirm profile**. If chat fails, choose **Retry assistant** or **Enter profile manually**. Use **Copy plan link** and open it in a private window to revisit the transcript and the draft or confirmed profile. Anyone with the link can read and update the plan. The learning path stays pending until generation is available. See the [chat intake walkthrough](docs/04-chat-intake.md#verify-in-isolation).
+To save your own conversation, choose **New plan** at the top of the workspace. Enter a goal such as “Learn FastAPI” and select **Start plan**. Answer the intake question or ask the assistant to proceed with what you shared. Review and confirm the profile draft, or choose **Enter profile manually**. Then ask in chat what you still need to learn. The result appears under **Why this path?**. Chat can explain the result, apply a correction such as “My Python level is advanced,” and automatically evaluate again. **Retry assistant** uses the saved message when a reply fails.
+
+Use **Copy plan link** to revisit the conversation, profile, and analysis in a private window. Opening a confirmed plan restores its saved state. Anyone with the link can read and update the plan. The learning path stays pending until exercise generation is available. See the [intake walkthrough](docs/04-chat-intake.md#verify-in-isolation) and [gap analysis walkthrough](docs/05-gap-analysis.md#verify-in-isolation).
 
 The initial image download and Rust compilation can take several minutes. On subsequent starts, run `docker compose up`. Run `docker compose run --rm app laravel migrate` again when migrations change. React changes hot-reload through Vite on port 5173, and Rust changes trigger a rebuild. If either host port is occupied, choose free ports in `.env` and use the configured app port in the browser.
 

@@ -104,3 +104,39 @@ git log --oneline -- .worklog/README.md
 - **Agent's role:** The participant requested automatic start and approved reopening saved drafts. The agent implemented the claim, retry, and manual fallback.
 - **Commits:** `9c379fa`.
 - **Looking back:** PostgreSQL tests verified retry without duplicate messages, expired-claim recovery, and draft persistence. Chromium verified manual confirmation during a no-key failure and draft reopening with a fixed reply.
+
+### D8. Drive gap analysis from learner chat
+
+- **When:** Day 3
+- **Area:** Gap analysis, chat, and profile updates
+- **Context:** A learner needs to understand what they still need to learn for a confirmed goal and correct the evidence as they go.
+- **Options considered:** Use an explicit analyze button or respond to learner chat. Start a call on opening an older plan or wait for the next learner message. Handle missing details in a separate panel or in the conversation.
+- **Choice:** Start evaluation from the next learner message. Chat can explain the analysis, ask a focused question, run or rerun the evaluation, and apply explicit profile corrections. A request to proceed with missing information permits a conservative analysis.
+- **Why:** The learner can ask about the reasoning and refine it in the same conversation. Opening a saved link restores the previous result without starting a model call.
+- **Agent's role:** The participant chose automatic evaluation within chat, asked to wait for a learner message, and directed chat to handle questions, updates, and reruns.
+- **Commits:** Pending.
+- **Looking back:** Chromium verified that opening a confirmed plan does not call the model. Live FastAPI chat answered a follow-up and applied a Python-level correction before rerunning.
+
+### D9. Verify gap evidence and bind results to profile versions
+
+- **When:** Day 3
+- **Area:** Skill matching and analysis persistence
+- **Context:** The next milestone needs reliable gap IDs and evidence, including for goals outside the starter catalog.
+- **Options considered:** Store model-generated status and identifiers or derive them in Rust from a validated proposal. Replace the current result as soon as a refresh starts or keep it until the next result is valid.
+- **Choice:** Use catalog IDs and stable plan-local keys for custom skills. Check evidence against the profile, derive status from confirmed levels and verified transfer references, and save the latest valid analysis with its source profile version.
+- **Why:** Skill taxonomy links describe relationships. Verified evidence supports transfer, and a matching confirmed level can establish proficiency. Version checks protect concurrent edits and preserve the last analysis when a refresh fails.
+- **Agent's role:** The agent designed the validation and persistence around the participant’s free-form goals and chat-driven workflow.
+- **Commits:** Pending.
+- **Looking back:** Live FastAPI chat credited REST and kept FastAPI practice after the Python correction. Live Gleam chat gave SQL no unrelated credit. Fixed responses verified duplicate handling, a covered goal, and preserving the prior result after an invalid refresh.
+
+### D10. Make OpenAI response logging opt-in for local debugging
+
+- **When:** Day 3
+- **Area:** Provider diagnostics and privacy
+- **Context:** Intake used one warning for parsing, incomplete responses, refusals, and validation failures. It gave too little detail to diagnose intermittent failures.
+- **Options considered:** Log only more specific rejection reasons or also offer response-body logging for local debugging.
+- **Choice:** Log specific rejection reasons by default. Allow an explicit local flag to show response bodies in the server console with credential redaction.
+- **Why:** The console body helps inspect a failed proposal and can contain conversation details. Keeping it opt-in limits that exposure.
+- **Agent's role:** The participant reported the generic error and requested raw response logging. The agent added targeted reasons and a local toggle.
+- **Commits:** Pending.
+- **Looking back:** Two live synthetic replies produced console events. The configured API key was absent from the logs, and a unit test verified credential redaction.

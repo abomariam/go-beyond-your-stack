@@ -1,4 +1,5 @@
 import type { ConfirmedProfile, IntakeDraft } from '../profiles/types';
+import type { GapAnalysis } from '../gaps/types';
 
 export interface PlanMessage {
     role: string;
@@ -8,6 +9,8 @@ export interface PlanMessage {
 export interface SavedPlanData {
     messages: PlanMessage[];
     profile: ConfirmedProfile | null;
+    chat?: { status: 'idle' | 'working' | 'failed'; turn: number };
+    analysis?: GapAnalysis;
     intake?: {
         status: 'ready' | 'working' | 'failed' | 'question' | 'draft';
         turn: number;
@@ -19,6 +22,8 @@ export type IntakeAction =
     | { action: 'start' | 'retry'; turn: number }
     | { action: 'answer'; turn: number; message: string };
 
+export type ChatAction = IntakeAction | { action: 'message'; turn: number; message: string };
+
 export function fetchCurrentPlan(token: string, signal: AbortSignal) {
     return fetch('/api/plans/current', {
         headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
@@ -26,8 +31,8 @@ export function fetchCurrentPlan(token: string, signal: AbortSignal) {
     });
 }
 
-export function submitIntake(token: string, action: IntakeAction, signal: AbortSignal) {
-    return fetch('/api/plans/current/intake', {
+export function submitChat(token: string, confirmed: boolean, action: ChatAction, signal: AbortSignal) {
+    return fetch(confirmed ? '/api/plans/current/chat' : '/api/plans/current/intake', {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', 'Content-Type': 'application/json' },
         body: JSON.stringify(action),

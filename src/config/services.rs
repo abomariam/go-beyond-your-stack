@@ -12,4 +12,6 @@ pub struct OpenAi {
     pub api_key: Option<String>,
     #[env("OPENAI_MODEL", default = "gpt-6.2-sol")]
     pub model: String,
+    #[env("OPENAI_LOG_RAW_RESPONSE", default = false)]
+    pub log_raw_response: bool,
 }

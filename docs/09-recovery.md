@@ -8,7 +8,7 @@
 
 - Present the failed operation and its recovery action in the workspace. Keep the typed request and last valid state visible. During intake, also offer manual profile entry.
 - Retry the failed operation with its saved input. Prevent repeated sends, retries, and late responses from creating duplicate messages or overwriting newer plans. Validate every result before applying it.
-- Keep saved plans readable and task actions functional when the provider is unavailable. Surface a concise error and keep provider credentials, bearer links, and raw diagnostic payloads out of learner messages and logs.
+- Keep saved plans readable and task actions functional when the provider is unavailable. Surface a concise error. Keep provider credentials and bearer links out of learner messages and logs. Default logs report a diagnostic reason. Raw response logging is an opt-in local debugging setting.
 
 ## Verify in isolation
 

@@ -1,3 +1,4 @@
+use app::testing::with_openai_fixture;
 use laravel::{db, http::client, testing::prelude::*};
 use serde_json::Value;
 
@@ -5,12 +6,6 @@ const CURRENT: &str = "/api/plans/current";
 const INTAKE: &str = "/api/plans/current/intake";
 const PROFILE: &str = "/api/plans/current/profile";
 const RESPONSES: &str = "api.openai.com/v1/responses";
-
-fn with_openai_fixture() -> Application {
-    app::testing::configure()
-        .with_envs([("OPENAI_API_KEY", "fixture-key"), ("OPENAI_MODEL", "gpt-6.2-sol")])
-        .create()
-}
 
 async fn open_chat(app: &Application, opening: &str) -> String {
     let response = app

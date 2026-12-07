@@ -1,9 +1,12 @@
-use laravel::{Error, db};
+use laravel::{
+    Error,
+    db::{self, AnyTransaction},
+};
 use serde::{Deserialize, Serialize};
 
 use crate::plans::lock_plan;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SkillLevel {
     Beginner,
@@ -30,7 +33,7 @@ impl SkillLevel {
     }
 }
 
-#[derive(Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProfileSkill {
     pub catalog_id: Option<i64>,
@@ -38,7 +41,7 @@ pub struct ProfileSkill {
     pub level: SkillLevel,
 }
 
-#[derive(Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ProfileInput {
     pub goal: String,
     pub experience: Option<String>,
@@ -51,7 +54,7 @@ pub struct ConfirmedProfile {
     pub version: i32,
     no_prior_skills: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
-    prior_skills_unknown: bool,
+    pub(crate) prior_skills_unknown: bool,
     #[serde(flatten)]
     pub profile: ProfileInput,
 }
@@ -146,57 +149,7 @@ pub(crate) async fn save_profile_with_prior_skills(
 ) -> laravel::Result<SaveProfileOutcome> {
     let version = db::transaction(async |tx| {
         lock_plan(tx, plan_id).await?;
-        let goal = input.goal.as_str();
-        let experience = input.experience.as_deref();
-        let version = match expected_version {
-            Some(expected) => {
-                db::query!(
-                    tx,
-                    "UPDATE plan_profiles
-                     SET goal = {goal}, experience = {experience}, version = version + 1,
-                         prior_skills_unknown = {prior_skills_unknown}
-                     WHERE plan_id = {plan_id} AND version = {expected}
-                     RETURNING version"
-                )
-                .scalar::<i32>()
-                .await?
-            }
-            None => {
-                db::query!(
-                    tx,
-                    "INSERT INTO plan_profiles (plan_id, goal, experience, version, prior_skills_unknown)
-                     VALUES ({plan_id}, {goal}, {experience}, 1, {prior_skills_unknown})
-                     ON CONFLICT (plan_id) DO NOTHING
-                     RETURNING version"
-                )
-                .scalar::<i32>()
-                .await?
-            }
-        };
-        let Some(version) = version else {
-            return Ok(None);
-        };
-
-        if expected_version.is_some() {
-            db::query!(tx, "DELETE FROM plan_profile_skills WHERE plan_id = {plan_id}")
-                .delete()
-                .await?;
-        }
-        for (index, skill) in input.skills.iter().enumerate() {
-            let position = i32::try_from(index).map_err(|_| Error::msg("Too many profile skills"))?;
-            let catalog_id = skill.catalog_id;
-            let name = skill.name.as_str();
-            let level = skill.level.as_str();
-            db::query!(
-                tx,
-                "INSERT INTO plan_profile_skills (plan_id, position, catalog_id, name, level)
-                 VALUES ({plan_id}, {position}, {catalog_id}, {name}, {level})"
-            )
-            .insert()
-            .await?;
-        }
-
-        Ok(Some(version))
+        write_profile(tx, plan_id, expected_version, &input, prior_skills_unknown).await
     })
     .await?;
 
@@ -204,4 +157,64 @@ pub(crate) async fn save_profile_with_prior_skills(
         Some(version) => SaveProfileOutcome::Saved(ConfirmedProfile::new(version, input, prior_skills_unknown)),
         None => SaveProfileOutcome::Conflict,
     })
+}
+
+pub(crate) async fn write_profile(
+    tx: &mut AnyTransaction<'_>,
+    plan_id: i64,
+    expected_version: Option<i32>,
+    input: &ProfileInput,
+    prior_skills_unknown: bool,
+) -> laravel::Result<Option<i32>> {
+    let goal = input.goal.as_str();
+    let experience = input.experience.as_deref();
+    let version = match expected_version {
+        Some(expected) => {
+            db::query!(
+                tx,
+                "UPDATE plan_profiles
+                     SET goal = {goal}, experience = {experience}, version = version + 1,
+                         prior_skills_unknown = {prior_skills_unknown}
+                     WHERE plan_id = {plan_id} AND version = {expected}
+                     RETURNING version"
+            )
+            .scalar::<i32>()
+            .await?
+        }
+        None => {
+            db::query!(
+                tx,
+                "INSERT INTO plan_profiles (plan_id, goal, experience, version, prior_skills_unknown)
+                     VALUES ({plan_id}, {goal}, {experience}, 1, {prior_skills_unknown})
+                     ON CONFLICT (plan_id) DO NOTHING
+                     RETURNING version"
+            )
+            .scalar::<i32>()
+            .await?
+        }
+    };
+    let Some(version) = version else {
+        return Ok(None);
+    };
+
+    if expected_version.is_some() {
+        db::query!(tx, "DELETE FROM plan_profile_skills WHERE plan_id = {plan_id}")
+            .delete()
+            .await?;
+    }
+    for (index, skill) in input.skills.iter().enumerate() {
+        let position = i32::try_from(index).map_err(|_| Error::msg("Too many profile skills"))?;
+        let catalog_id = skill.catalog_id;
+        let name = skill.name.as_str();
+        let level = skill.level.as_str();
+        db::query!(
+            tx,
+            "INSERT INTO plan_profile_skills (plan_id, position, catalog_id, name, level)
+                 VALUES ({plan_id}, {position}, {catalog_id}, {name}, {level})"
+        )
+        .insert()
+        .await?;
+    }
+
+    Ok(Some(version))
 }

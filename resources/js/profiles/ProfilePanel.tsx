@@ -32,7 +32,7 @@ function makeDraft(initialGoal: string, profile: ConfirmedProfile | null, assist
 }
 
 export default function ProfilePanel({ token, initialGoal, initialProfile, assistantDraft, catalog, loadLatestProfile, onSaved }: ProfilePanelProps) {
-    const [profile, setProfile] = useState(initialProfile);
+    const profile = initialProfile;
     const [draft, setDraft] = useState(() => initialProfile ? null : makeDraft(initialGoal, null, assistantDraft));
     const [operation, setOperation] = useState<'save' | 'reload' | null>(null);
     const [failure, setFailure] = useState<Failure | null>(null);
@@ -51,7 +51,7 @@ export default function ProfilePanel({ token, initialGoal, initialProfile, assis
     }, [failure, pending]);
 
     function showProfile(saved: ConfirmedProfile | null, message: string) {
-        setProfile(saved);
+        if (saved) onSaved(saved);
         setDraft(saved ? null : makeDraft(initialGoal, null, assistantDraft));
         setFailure(null);
         setAnnouncement(message);
@@ -88,7 +88,6 @@ export default function ProfilePanel({ token, initialGoal, initialProfile, assis
                     const { profile: saved } = await response.json() as { profile: ConfirmedProfile };
                     if (!controller.signal.aborted) {
                         showProfile(saved, 'Profile confirmed.');
-                        onSaved(saved);
                     }
                     break;
                 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { fetchCurrentPlan, submitIntake, type IntakeAction, type SavedPlanData } from './api';
+import { fetchCurrentPlan, submitChat, type ChatAction, type SavedPlanData } from './api';
 
 interface IntakeChatProps {
     token: string;
@@ -17,30 +17,32 @@ export default function IntakeChat({ token, data, manual, onUpdate, onManual }: 
     const [error, setError] = useState('');
     const request = useRef<AbortController | null>(null);
     const automaticStart = useRef(false);
-    const turn = data.intake?.turn;
-    const status = data.intake?.status;
+    const confirmed = data.profile !== null;
+    const turn = confirmed ? data.chat?.turn ?? 0 : data.intake?.turn;
+    const status = confirmed ? data.chat?.status ?? 'idle' : data.intake?.status;
     const waiting = status !== undefined && (sending || status === 'working');
 
     useEffect(() => () => request.current?.abort(), []);
 
-    const send = useCallback(async (action: IntakeAction) => {
+    const send = useCallback(async (action: ChatAction) => {
         if (request.current) return;
         const controller = new AbortController();
         request.current = controller;
         setSending(true);
         setError('');
         try {
-            const response = await submitIntake(token, action, controller.signal);
+            const response = await submitChat(token, confirmed, action, controller.signal);
             if (!response.ok && response.status !== 409) throw new Error('Intake request failed');
             const saved = await response.json() as SavedPlanData;
             if (controller.signal.aborted) return;
             onUpdate(saved);
-            if (action.action === 'answer') {
+            if ('message' in action) {
                 const lastLearner = saved.messages.findLast(message => message.role === 'learner');
-                if (response.ok || (saved.intake && saved.intake.turn > action.turn && lastLearner?.body === action.message)) {
+                const savedTurn = saved.chat?.turn ?? saved.intake?.turn ?? 0;
+                if (response.ok || (savedTurn > action.turn && lastLearner?.body === action.message)) {
                     setAnswer('');
-                } else if (saved.intake?.status === 'question') {
-                    setError('The conversation changed. Review the latest question before sending.');
+                } else {
+                    setError('The conversation changed. Review the latest messages before sending.');
                 }
             }
         } catch {
@@ -51,7 +53,7 @@ export default function IntakeChat({ token, data, manual, onUpdate, onManual }: 
                 setSending(false);
             }
         }
-    }, [token, onUpdate]);
+    }, [confirmed, token, onUpdate]);
 
     const refresh = useCallback(async (signal: AbortSignal) => {
         const response = await fetchCurrentPlan(token, signal);
@@ -60,7 +62,8 @@ export default function IntakeChat({ token, data, manual, onUpdate, onManual }: 
         if (!signal.aborted) {
             onUpdate(saved);
             const lastLearner = saved.messages.findLast(message => message.role === 'learner');
-            if (turn !== undefined && saved.intake && saved.intake.turn > turn && lastLearner?.body === answer.trim()) {
+            const savedTurn = saved.chat?.turn ?? saved.intake?.turn ?? 0;
+            if (turn !== undefined && savedTurn > turn && lastLearner?.body === answer.trim()) {
                 setAnswer('');
             }
             setError('');
@@ -110,11 +113,11 @@ export default function IntakeChat({ token, data, manual, onUpdate, onManual }: 
         }
     }
 
-    function answerQuestion(event: FormEvent<HTMLFormElement>) {
+    function sendMessage(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         const message = answer.trim();
         if (!message || turn === undefined || waiting) return;
-        void send({ action: 'answer', turn, message });
+        void send({ action: confirmed ? 'message' : 'answer', turn, message });
     }
 
     return (
@@ -146,17 +149,19 @@ export default function IntakeChat({ token, data, manual, onUpdate, onManual }: 
             {status === 'ready' && turn !== undefined && !waiting && !error && (
                 <button type="button" className={linkClass} onClick={() => void send({ action: 'start', turn })}>Start assistant</button>
             )}
-            {status === 'question' && (
-                <form className="space-y-2" onSubmit={answerQuestion}>
-                    <label htmlFor="chat-reply" className="block font-medium">Reply to the assistant</label>
+            {(status === 'question' || confirmed) && (
+                <form className="space-y-2" onSubmit={sendMessage}>
+                    <label htmlFor="chat-reply" className="block font-medium">{confirmed ? 'Message the assistant' : 'Reply to the assistant'}</label>
                     <textarea id="chat-reply" rows={3} value={answer} readOnly={waiting}
                         onChange={event => setAnswer(event.target.value)}
                         className="block w-full rounded-md border border-slate-400 p-2" />
-                    <button disabled={waiting || !answer.trim()} className="rounded-md bg-teal-800 px-4 py-2 font-medium text-white disabled:opacity-60">Send reply</button>
-                    <p className="text-sm text-slate-600">You can ask to continue with what you’ve shared.</p>
+                    <button disabled={waiting || !answer.trim()} className="rounded-md bg-teal-800 px-4 py-2 font-medium text-white disabled:opacity-60">{confirmed ? 'Send message' : 'Send reply'}</button>
+                    <p className="text-sm text-slate-600">{confirmed
+                        ? 'Ask about your goal, update your skills, or ask what you still need to learn.'
+                        : 'You can ask to continue with what you’ve shared.'}</p>
                 </form>
             )}
-            {status && status !== 'draft' && !manual && (
+            {!confirmed && status && status !== 'draft' && !manual && (
                 <button type="button" className={linkClass} onClick={() => onManual(true)}>Enter profile manually</button>
             )}
             {status === 'draft' && manual && (
