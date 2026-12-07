@@ -2,6 +2,7 @@ use laravel::{Error, db};
 use serde::{Deserialize, Serialize};
 
 use crate::{
+    learning_paths::{self, Trigger},
     openai::ResponseError,
     plans::{PlanMessage, lock_plan},
     profiles::{load_profile, write_profile},
@@ -34,6 +35,7 @@ pub(crate) struct Chat {
 #[derive(db::FromRow)]
 struct AnalysisRow {
     profile_version: i32,
+    revision: i32,
     result: String,
 }
 
@@ -41,6 +43,7 @@ struct AnalysisRow {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct SavedAnalysis {
     profile_version: i32,
+    revision: i32,
     #[serde(flatten)]
     result: Analysis,
 }
@@ -55,6 +58,7 @@ struct Claim {
 struct WorkspaceRow {
     profile_version: i32,
     analysis_version: Option<i32>,
+    analysis_revision: Option<i32>,
     result: Option<String>,
     turn: Option<i32>,
     status: Option<String>,
@@ -71,7 +75,8 @@ pub(crate) struct Workspace {
 /// A poll must see the new assistant message and completed turn in the same snapshot.
 pub(crate) async fn load_workspace(plan_id: i64) -> laravel::Result<Workspace> {
     let row = db::query!(
-        "SELECT p.version AS profile_version, a.profile_version AS analysis_version, a.result::text AS result,
+        "SELECT p.version AS profile_version, a.profile_version AS analysis_version, a.revision AS analysis_revision,
+                a.result::text AS result,
                 c.turn, CASE WHEN c.status = 'working' AND c.claimed_until <= clock_timestamp()
                    THEN 'failed' ELSE c.status END AS status,
                 COALESCE((SELECT json_agg(json_build_object('role', m.role, 'body', m.body) ORDER BY m.id)::text
@@ -90,8 +95,9 @@ pub(crate) async fn load_workspace(plan_id: i64) -> laravel::Result<Workspace> {
     let chat = row.turn.zip(row.status).map(|(turn, status)| Chat { turn, status });
     let analysis = row
         .analysis_version
+        .zip(row.analysis_revision)
         .zip(row.result)
-        .map(|(version, result)| decode_analysis(version, &result))
+        .map(|((version, revision), result)| decode_analysis(version, revision, &result))
         .transpose()?;
     Ok(Workspace {
         profile_version: row.profile_version,
@@ -101,22 +107,25 @@ pub(crate) async fn load_workspace(plan_id: i64) -> laravel::Result<Workspace> {
     })
 }
 
-fn decode_analysis(profile_version: i32, result: &str) -> laravel::Result<SavedAnalysis> {
+fn decode_analysis(profile_version: i32, revision: i32, result: &str) -> laravel::Result<SavedAnalysis> {
     let result = serde_json::from_str(result).map_err(|_| Error::msg("Invalid stored gap analysis"))?;
     Ok(SavedAnalysis {
         profile_version,
+        revision,
         result,
     })
 }
 
 async fn load_analysis(plan_id: i64) -> laravel::Result<Option<SavedAnalysis>> {
-    db::query!("SELECT profile_version, result::text AS result FROM plan_gap_analyses WHERE plan_id = {plan_id}")
-        .select_as::<AnalysisRow>()
-        .await?
-        .into_iter()
-        .next()
-        .map(|row| decode_analysis(row.profile_version, &row.result))
-        .transpose()
+    db::query!(
+        "SELECT profile_version, revision, result::text AS result FROM plan_gap_analyses WHERE plan_id = {plan_id}"
+    )
+    .select_as::<AnalysisRow>()
+    .await?
+    .into_iter()
+    .next()
+    .map(|row| decode_analysis(row.profile_version, row.revision, &row.result))
+    .transpose()
 }
 
 pub(crate) async fn submit(plan_id: i64, action: Action) -> laravel::Result<bool> {
@@ -144,7 +153,9 @@ pub(crate) async fn submit(plan_id: i64, action: Action) -> laravel::Result<bool
             None
         }
     };
-    finish(plan_id, claim.attempt, profile.version, reply).await?;
+    if finish(plan_id, claim.attempt, profile.version, reply).await? {
+        learning_paths::generate(plan_id, Trigger::Automatic).await?;
+    }
     Ok(true)
 }
 
@@ -222,7 +233,7 @@ async fn claim(plan_id: i64, action: Action) -> laravel::Result<Option<Claim>> {
     .await
 }
 
-async fn finish(plan_id: i64, attempt: i32, source_version: i32, reply: Option<Reply>) -> laravel::Result<()> {
+async fn finish(plan_id: i64, attempt: i32, source_version: i32, reply: Option<Reply>) -> laravel::Result<bool> {
     db::transaction(async |tx| {
         lock_plan(tx, plan_id).await?;
         let latest_version = db::query!(tx, "SELECT version FROM plan_profiles WHERE plan_id = {plan_id}")
@@ -237,7 +248,7 @@ async fn finish(plan_id: i64, attempt: i32, source_version: i32, reply: Option<R
              RETURNING attempt"
         ).scalar::<i32>().await?.is_some();
         let Some(reply) = reply.filter(|_| applied) else {
-            return Ok(());
+            return Ok(false);
         };
         let mut version = source_version;
         if let Some((edit, prior_unknown)) = reply.edit {
@@ -248,14 +259,16 @@ async fn finish(plan_id: i64, attempt: i32, source_version: i32, reply: Option<R
             let json = serde_json::to_string(&analysis).map_err(|_| Error::msg("Gap analysis could not be encoded"))?;
             db::query!(
                 tx,
-                "INSERT INTO plan_gap_analyses (plan_id, profile_version, result)
+                "INSERT INTO plan_gap_analyses AS current (plan_id, profile_version, result)
                  VALUES ({plan_id}, {version}, CAST({json} AS text)::jsonb)
-                 ON CONFLICT (plan_id) DO UPDATE SET profile_version = EXCLUDED.profile_version, result = EXCLUDED.result"
+                 ON CONFLICT (plan_id) DO UPDATE SET profile_version = EXCLUDED.profile_version,
+                    result = EXCLUDED.result, revision = current.revision + 1
+                 WHERE current.profile_version <> EXCLUDED.profile_version OR current.result IS DISTINCT FROM EXCLUDED.result"
             ).statement().await?;
         }
         let body = &reply.message;
         db::query!(tx, "INSERT INTO plan_messages (plan_id, role, body) VALUES ({plan_id}, 'assistant', {body})")
             .insert().await?;
-        Ok(())
+        Ok(true)
     }).await
 }

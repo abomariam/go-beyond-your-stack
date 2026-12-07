@@ -39,9 +39,21 @@ The [Rust intake service](../src/intake/README.md) uses the parent plan lock to 
 
 ## Gap chat and analysis
 
-The [gap migration](migrations/2026_12_07_000003_create_gap_analysis.rs) adds two tables keyed by confirmed plan. `plan_gap_chats` tracks the first learner message after confirmation, latest turn, and expiring attempt. `plan_gap_analyses` stores one validated result per plan, with its original goal, source profile version, and stable requirement IDs. Both phases of chat append text to `plan_messages`.
+The [gap migration](migrations/2026_12_07_000003_create_gap_analysis.rs) adds two tables keyed by confirmed plan. `plan_gap_chats` tracks the first learner message after confirmation, latest turn, and expiring attempt. `plan_gap_analyses` stores one validated result per plan, with its original goal, source profile version, and stable requirement IDs. Its revision advances only when the result or profile version changes. Both phases of chat append text to `plan_messages`.
 
 The [gap service](../src/gaps/README.md) commits a learner message before calling the provider. A valid reply, any profile correction, and the refreshed analysis commit together after the service checks the claim and profile version. Refresh failures leave the previous analysis row in place. See [D8](../.worklog/README.md#d8-drive-gap-analysis-from-learner-chat) and [D9](../.worklog/README.md#d9-verify-gap-evidence-and-bind-results-to-profile-versions).
+
+## Learning paths
+
+The [learning path migration](migrations/2026_12_07_000004_create_learning_paths.rs) adds the analysis revision and three path tables.
+
+| Table | Stored values |
+|---|---|
+| `plan_learning_paths` | One row per plan. Stores the source analysis revision, source profile version, goal, and current generation claim or ready result. A ready row with zero tasks represents a covered goal. |
+| `plan_learning_tasks` | Ordered task rows with database-generated IDs, the gap ID and the skill's display name at generation, action, finish condition, and positive minute estimate. |
+| `plan_learning_prerequisites` | Links tasks within the same plan. Composite foreign keys keep both ends scoped to that plan. |
+
+The [learning path service](../src/learning_paths/README.md) publishes the ready row, exercises, and prerequisites in one transaction. The path keeps its original source revision after a later analysis. See [D11](../.worklog/README.md#d11-generate-the-first-path-automatically-and-retain-saved-exercises) and [D12](../.worklog/README.md#d12-validate-dependencies-and-assign-task-identities-on-the-server).
 
 ## Working rules
 

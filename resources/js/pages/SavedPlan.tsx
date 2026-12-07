@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import GapSummary from '../gaps/GapSummary';
 import IntakeChat from '../intake/IntakeChat';
 import { fetchCurrentPlan, type SavedPlanData } from '../intake/api';
+import SavedLearningPath from '../learning-paths/SavedLearningPath';
 import ProfilePanel from '../profiles/ProfilePanel';
 import type { CatalogSkill, ConfirmedProfile } from '../profiles/types';
 
@@ -43,10 +44,25 @@ function Conversation({ token, skillCatalog }: { token: string; skillCatalog: Ca
 
     const updatePlan = useCallback((data: SavedPlanData) => {
         setTranscript(current => {
-            if (current.status === 'ready' && current.profile && (!data.profile || current.profile.version > data.profile.version)) {
-                return { ...data, profile: current.profile, intake: undefined, status: 'ready' };
+            if (current.status !== 'ready') return { ...data, status: 'ready' };
+
+            const next = { ...data, status: 'ready' as const };
+            if (current.profile && (!data.profile || current.profile.version > data.profile.version)) {
+                next.profile = current.profile;
+                next.intake = undefined;
             }
-            return { ...data, status: 'ready' };
+            if (current.analysis && current.analysis.revision > (data.analysis?.revision ?? 0)) {
+                next.analysis = current.analysis;
+            }
+            if (current.path?.status === 'ready' && data.path?.status !== 'ready') {
+                next.path = current.path;
+            }
+            if (current.messages.length > data.messages.length) {
+                next.messages = current.messages;
+                next.chat = current.chat;
+                if (!next.profile) next.intake = current.intake;
+            }
+            return next;
         });
     }, []);
 
@@ -123,10 +139,7 @@ function Conversation({ token, skillCatalog }: { token: string; skillCatalog: Ca
                     loadLatestProfile={loadLatestProfile} onSaved={profileSaved} />
             )}
             {transcript.profile && <GapSummary analysis={transcript.analysis} profileVersion={transcript.profile.version} />}
-            <section aria-labelledby="path">
-                <h2 id="path" className="text-xl font-semibold">Learning path</h2>
-                <p className="mt-2 text-slate-700">Your learning path hasn’t been generated yet.</p>
-            </section>
+            <SavedLearningPath token={token} data={transcript} onUpdate={updatePlan} />
             <section className="space-y-3 border-t border-slate-200 pt-5" aria-label="Plan link">
                 <p className="text-sm text-slate-700">Keep this link to return to your plan. Anyone with it can read the conversation and edit the profile.</p>
                 <button type="button" onClick={copyLink} className="rounded-md bg-teal-800 px-4 py-2 font-medium text-white">

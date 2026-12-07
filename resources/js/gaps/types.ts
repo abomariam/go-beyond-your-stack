@@ -2,6 +2,7 @@ import type { ProfileSkill, SkillLevel } from '../profiles/types';
 
 export interface GapAnalysis {
     profileVersion: number;
+    revision: number;
     goal: string;
     requirements: {
         id: string;

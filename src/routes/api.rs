@@ -15,6 +15,7 @@ pub fn routes(route: &mut Router) {
         route.get("/plans/current", plans::current);
         route.post("/plans/current/intake", plans::submit_intake);
         route.post("/plans/current/chat", plans::submit_chat);
+        route.post("/plans/current/path/retry", plans::retry_path);
         route.put("/plans/current/profile", profiles::save);
     });
 

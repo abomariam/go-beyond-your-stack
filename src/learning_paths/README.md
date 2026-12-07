@@ -1,0 +1,7 @@
+# Learning path generation
+
+[`mod.rs`](mod.rs) sends the saved goal and uncovered requirements to the shared OpenAI Responses client. It checks each draft for positive estimates, known gaps, complete coverage, unique keys, and known prerequisites. It orders the dependency graph in Rust with the proposal position as the tie-breaker. A cycle rejects the entire proposal. A covered goal returns an empty task list without contacting the provider.
+
+[`storage.rs`](storage.rs) claims the initial path from a current analysis after a coaching turn commits. It also handles a retry after an invalid reply or expired claim. The provider call runs outside the transaction. The finish transaction checks the same attempt, profile, and analysis revision before it publishes tasks and their prerequisite links. It assigns database IDs after validation. An existing ready path remains readable even when its analysis is updated.
+
+The [bearer API](../README.md#http-contract) exposes the saved state and first eligible task. [PostgreSQL](../../database/README.md#learning-paths) owns task IDs and order, and the [browser](../../resources/js/learning-paths/README.md) uses them to render the list. See the [tests](../../tests/README.md#current-coverage), [D11](../../.worklog/README.md#d11-generate-the-first-path-automatically-and-retain-saved-exercises), and [D12](../../.worklog/README.md#d12-validate-dependencies-and-assign-task-identities-on-the-server).

@@ -140,3 +140,27 @@ git log --oneline -- .worklog/README.md
 - **Agent's role:** The participant reported the generic error and requested raw response logging. The agent added targeted reasons and a local toggle.
 - **Commits:** `797f19e`.
 - **Looking back:** Two live synthetic replies produced console events. The configured API key was absent from the logs, and a unit test verified credential redaction.
+
+### D11. Generate the first path automatically and retain saved exercises
+
+- **When:** Day 3
+- **Area:** Learning-path lifecycle
+- **Context:** A saved gap analysis needs an exercise path. Later analysis may change while the learner still relies on the exercises already saved.
+- **Options considered:** Generate from the first saved analysis or wait for another chat request. Replace an existing path on reevaluation or retain it for the later revision flow.
+- **Choice:** Generate automatically from a current saved analysis. Finish a covered goal with an empty path and no model call. Preserve a saved path and flag it when the analysis or profile changes.
+- **Why:** The learner gets exercises without another action. Separately saving the analysis keeps it available when generation fails. A later analysis cannot silently replace saved work.
+- **Agent's role:** The participant chose automatic generation and asked to keep the saved path visible.
+- **Commits:** Pending.
+- **Looking back:** Live FastAPI chat created the first path automatically. Correcting Python experience updated the gaps and kept the exercises visible with their original IDs and an older-analysis notice.
+
+### D12. Validate dependencies and assign task identities on the server
+
+- **When:** Day 3
+- **Area:** Path validation and persistence
+- **Context:** Model proposals may arrive out of order, have invalid prerequisites, or omit a gap. Later progress needs a durable task identity.
+- **Options considered:** Persist the model's order and IDs or validate and order tasks in Rust before assigning database IDs. Save separate tasks and prerequisites or store one encoded result.
+- **Choice:** Check full gap coverage, positive estimates, and an acyclic dependency graph. Save ordered task rows and prerequisite references together, using database-generated task IDs and the source analysis revision.
+- **Why:** Reloading restores a complete, ordered path. The task IDs and prerequisites are available for server-side progress checks in the next milestone.
+- **Agent's role:** The agent designed validation and storage for the agreed generation behavior.
+- **Commits:** Pending.
+- **Looking back:** Fixed replies verified coverage and dependency rejection, ordered saves, and recovery after an expired attempt. Live FastAPI and Gleam paths had observable outcomes, and reopening the FastAPI link preserved the order and next exercise.

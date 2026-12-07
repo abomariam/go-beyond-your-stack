@@ -1,6 +1,7 @@
 use app::{plans::create_plan, testing::with_openai_fixture};
 use laravel::{http::client, testing::prelude::*};
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 
 const CURRENT: &str = "/api/plans/current";
 const CHAT: &str = "/api/plans/current/chat";
@@ -8,11 +9,21 @@ const PROFILE: &str = "/api/plans/current/profile";
 const RESPONSES: &str = "api.openai.com/v1/responses";
 
 fn completion(message: &str, requirements: Value, changes: Value) -> client::FakeResponse {
-    let result = json!({ "message": message, "requirements": requirements, "changes": changes }).to_string();
+    output(json!({ "message": message, "requirements": requirements, "changes": changes }))
+}
+
+fn output(result: Value) -> client::FakeResponse {
     client::response().json(json!({
         "status": "completed",
-        "output": [{"type": "message", "content": [{"type": "output_text", "text": result}]}]
+        "output": [{"type": "message", "content": [{"type": "output_text", "text": result.to_string()}]}]
     }))
+}
+
+fn exercise(key: &str, gap: &str, action: &str, prerequisites: &[&str]) -> Value {
+    json!({
+        "key": key, "gapId": gap, "action": action, "estimatedMinutes": 20,
+        "finishCondition": "A focused test demonstrates the result.", "prerequisiteKeys": prerequisites
+    })
 }
 
 fn requirement(id: Option<i64>, name: &str, target: &str, transfer: Value, rationale: &str, outcome: &str) -> Value {
@@ -101,6 +112,10 @@ async fn chat_reuses_the_profile_answers_questions_and_saves_a_validated_refresh
             requirements.clone(),
             Value::Null,
         ))
+        .push(output(json!({"exercises": [
+            exercise("route", "catalog:430", "Add a FastAPI books route", &["python"]),
+            exercise("python", "catalog:75", "Write a typed Python book response", &[])
+        ]})))
         .push(completion(
             "FastAPI's router still needs practice.",
             Value::Null,
@@ -147,6 +162,9 @@ async fn chat_reuses_the_profile_answers_questions_and_saves_a_validated_refresh
     assert_eq!(analysis["requirements"][2]["status"], "partial");
     assert_eq!(analysis["requirements"][2]["evidence"][0]["name"], "REST API");
     assert_eq!(analysis["requirements"][2]["id"], "catalog:430");
+    assert_eq!(first["path"]["status"], "ready");
+    assert_eq!(first["path"]["tasks"][0]["gapId"], "catalog:75");
+    assert_eq!(first["path"]["nextTaskId"], first["path"]["tasks"][0]["id"]);
 
     let sent = http.sent();
     let context: Value = serde_json::from_str(sent[0].data()["input"][0]["content"].as_str().unwrap()).unwrap();
@@ -165,6 +183,9 @@ async fn chat_reuses_the_profile_answers_questions_and_saves_a_validated_refresh
     assert_eq!(changed["analysis"]["profileVersion"], 2);
     assert_eq!(changed["analysis"]["requirements"][1]["status"], "met");
     assert_eq!(changed["analysis"]["requirements"][1]["remainingOutcome"], Value::Null);
+    assert_eq!(changed["path"], first["path"]);
+    assert_eq!(changed["analysis"]["revision"], 2);
+    assert_eq!(changed["path"]["analysisRevision"], 1);
 
     let request = "Rerun the analysis with my saved profile.";
     let failed = message(&app, &auth, 3, request).await;
@@ -193,7 +214,7 @@ async fn chat_reuses_the_profile_answers_questions_and_saves_a_validated_refresh
     let messages = recovered["messages"].as_array().unwrap();
     assert_eq!(messages.iter().filter(|entry| entry["body"] == request).count(), 1);
     assert_eq!(recovered, read(&app, &auth).await);
-    http.assert_sent_count(5);
+    http.assert_sent_count(6);
     Ok(())
 }
 
@@ -215,6 +236,7 @@ async fn chat_clarifies_and_can_evaluate_custom_skills_or_show_a_covered_goal(ap
         "Your existing SQL level covers the aggregation goal.",
         "Group rows and count members.",
     );
+    let gleam_gap = format!("local:{}", hex::encode(Sha256::digest(b"gleam")));
     let http = client::fake()
         .with(
             RESPONSES,
@@ -225,6 +247,9 @@ async fn chat_clarifies_and_can_evaluate_custom_skills_or_show_a_covered_goal(ap
                     Value::Null,
                 ))
                 .push(completion("Gleam is a gap for this CLI.", json!([gleam]), Value::Null))
+                .push(output(json!({"exercises": [
+                    exercise("read", &gleam_gap, "Read a fixture file from a Gleam CLI", &[])
+                ]})))
                 .push(completion(
                     "You already meet the requirement.",
                     json!([sql]),
@@ -268,10 +293,14 @@ async fn chat_clarifies_and_can_evaluate_custom_skills_or_show_a_covered_goal(ap
     assert_eq!(gap["status"], "missing");
     assert_eq!(gap["evidence"], json!([]));
     assert!(gap["id"].as_str().unwrap().starts_with("local:"));
+    assert_eq!(evaluated["path"]["tasks"][0]["gapSkill"], "Gleam");
     assert!(read(&app, &sql_auth).await.get("analysis").is_none());
     let covered = message(&app, &sql_auth, 0, "Evaluate my skills against the SQL goal.").await;
     assert_eq!(covered["analysis"]["requirements"][0]["status"], "met");
+    assert_eq!(covered["path"]["status"], "ready");
+    assert_eq!(covered["path"]["nextTaskId"], Value::Null);
+    assert_eq!(covered["path"]["tasks"], json!([]));
     assert_eq!(read(&app, &gleam_auth).await["analysis"], evaluated["analysis"]);
-    http.assert_sent_count(3);
+    http.assert_sent_count(4);
     Ok(())
 }

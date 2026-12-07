@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use crate::profiles::load_profile;
 use crate::skill_catalog;
 use crate::{
-    gaps, intake,
+    gaps, intake, learning_paths,
     plans::{create_plan_with_intake, load_plan_messages, resolve_plan_id},
 };
 
@@ -90,6 +90,19 @@ pub async fn submit_chat(headers: HeaderMap, Json(input): Json<Value>) -> PlanRe
     current_data(plan_id, status).await
 }
 
+pub async fn retry_path(headers: HeaderMap) -> PlanResponse {
+    let plan_id = match current_plan_id(&headers).await {
+        Ok(plan_id) => plan_id,
+        Err(response) => return response,
+    };
+    let status = match learning_paths::generate(plan_id, learning_paths::Trigger::Retry).await {
+        Ok(true) => StatusCode::OK,
+        Ok(false) => StatusCode::CONFLICT,
+        Err(_) => return storage_error(),
+    };
+    current_data(plan_id, status).await
+}
+
 async fn current_data(plan_id: i64, status: StatusCode) -> PlanResponse {
     let Ok(profile) = load_profile(plan_id).await else {
         return storage_error();
@@ -110,6 +123,11 @@ async fn current_data(plan_id: i64, status: StatusCode) -> PlanResponse {
         }
         if let Some(analysis) = workspace.analysis {
             data["analysis"] = json!(analysis);
+        }
+        match learning_paths::load(plan_id).await {
+            Ok(Some(path)) => data["path"] = json!(path),
+            Ok(None) => {}
+            Err(_) => return storage_error(),
         }
         return (status, Json(data));
     }

@@ -47,8 +47,35 @@ Keep status updates plain and succinct. Return a brief message even when reporti
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Analysis {
-    goal: String,
+    pub(crate) goal: String,
     requirements: Vec<Requirement>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct PracticeGap<'a> {
+    pub id: &'a str,
+    pub skill: &'a str,
+    target_level: SkillLevel,
+    remaining_outcome: &'a str,
+    rationale: &'a str,
+}
+
+impl Analysis {
+    pub(crate) fn practice_gaps(&self) -> Vec<PracticeGap<'_>> {
+        self.requirements
+            .iter()
+            .filter_map(|requirement| {
+                Some(PracticeGap {
+                    id: &requirement.id,
+                    skill: &requirement.skill,
+                    target_level: requirement.target_level,
+                    remaining_outcome: requirement.remaining_outcome.as_deref()?,
+                    rationale: &requirement.rationale,
+                })
+            })
+            .collect()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]

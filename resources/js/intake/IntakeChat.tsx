@@ -21,6 +21,8 @@ export default function IntakeChat({ token, data, manual, onUpdate, onManual }: 
     const turn = confirmed ? data.chat?.turn ?? 0 : data.intake?.turn;
     const status = confirmed ? data.chat?.status ?? 'idle' : data.intake?.status;
     const waiting = status !== undefined && (sending || status === 'working');
+    const serverWorking = status === 'working' || data.path?.status === 'working';
+    const shouldPoll = confirmed ? serverWorking || sending : serverWorking && !sending;
 
     useEffect(() => () => request.current?.abort(), []);
 
@@ -78,7 +80,7 @@ export default function IntakeChat({ token, data, manual, onUpdate, onManual }: 
     }, [status, turn, send]);
 
     useEffect(() => {
-        if (status !== 'working' || sending) return;
+        if (!shouldPoll) return;
         const controller = new AbortController();
         let timer: ReturnType<typeof setTimeout>;
         async function poll() {
@@ -94,7 +96,7 @@ export default function IntakeChat({ token, data, manual, onUpdate, onManual }: 
             controller.abort();
             clearTimeout(timer);
         };
-    }, [refresh, sending, status]);
+    }, [refresh, shouldPoll]);
 
     async function checkConversation() {
         if (request.current) return;

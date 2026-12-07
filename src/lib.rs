@@ -5,6 +5,7 @@ pub mod events;
 mod gaps;
 pub mod http;
 mod intake;
+mod learning_paths;
 pub mod listeners;
 pub mod models;
 mod openai;

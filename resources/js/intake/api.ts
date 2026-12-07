@@ -1,5 +1,6 @@
 import type { ConfirmedProfile, IntakeDraft } from '../profiles/types';
 import type { GapAnalysis } from '../gaps/types';
+import type { LearningPath } from '../learning-paths/types';
 
 export interface PlanMessage {
     role: string;
@@ -11,11 +12,20 @@ export interface SavedPlanData {
     profile: ConfirmedProfile | null;
     chat?: { status: 'idle' | 'working' | 'failed'; turn: number };
     analysis?: GapAnalysis;
+    path?: LearningPath;
     intake?: {
         status: 'ready' | 'working' | 'failed' | 'question' | 'draft';
         turn: number;
         draft: IntakeDraft | null;
     };
+}
+
+export function retryLearningPath(token: string, signal: AbortSignal) {
+    return fetch('/api/plans/current/path/retry', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+        signal,
+    });
 }
 
 export type IntakeAction =
