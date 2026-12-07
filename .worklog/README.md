@@ -114,7 +114,7 @@ git log --oneline -- .worklog/README.md
 - **Choice:** Start evaluation from the next learner message. Chat can explain the analysis, ask a focused question, run or rerun the evaluation, and apply explicit profile corrections. A request to proceed with missing information permits a conservative analysis.
 - **Why:** The learner can ask about the reasoning and refine it in the same conversation. Opening a saved link restores the previous result without starting a model call.
 - **Agent's role:** The participant chose automatic evaluation within chat, asked to wait for a learner message, and directed chat to handle questions, updates, and reruns.
-- **Commits:** Pending.
+- **Commits:** `797f19e`.
 - **Looking back:** Chromium verified that opening a confirmed plan does not call the model. Live FastAPI chat answered a follow-up and applied a Python-level correction before rerunning.
 
 ### D9. Verify gap evidence and bind results to profile versions
@@ -126,7 +126,7 @@ git log --oneline -- .worklog/README.md
 - **Choice:** Use catalog IDs and stable plan-local keys for custom skills. Check evidence against the profile, derive status from confirmed levels and verified transfer references, and save the latest valid analysis with its source profile version.
 - **Why:** Skill taxonomy links describe relationships. Verified evidence supports transfer, and a matching confirmed level can establish proficiency. Version checks protect concurrent edits and preserve the last analysis when a refresh fails.
 - **Agent's role:** The agent designed the validation and persistence around the participant’s free-form goals and chat-driven workflow.
-- **Commits:** Pending.
+- **Commits:** `797f19e`.
 - **Looking back:** Live FastAPI chat credited REST and kept FastAPI practice after the Python correction. Live Gleam chat gave SQL no unrelated credit. Fixed responses verified duplicate handling, a covered goal, and preserving the prior result after an invalid refresh.
 
 ### D10. Make OpenAI response logging opt-in for local debugging
@@ -138,5 +138,5 @@ git log --oneline -- .worklog/README.md
 - **Choice:** Log specific rejection reasons by default. Allow an explicit local flag to show response bodies in the server console with credential redaction.
 - **Why:** The console body helps inspect a failed proposal and can contain conversation details. Keeping it opt-in limits that exposure.
 - **Agent's role:** The participant reported the generic error and requested raw response logging. The agent added targeted reasons and a local toggle.
-- **Commits:** Pending.
+- **Commits:** `797f19e`.
 - **Looking back:** Two live synthetic replies produced console events. The configured API key was absent from the logs, and a unit test verified credential redaction.
