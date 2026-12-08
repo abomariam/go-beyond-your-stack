@@ -1,12 +1,9 @@
 # Work log
 
-Keep this log under 200 lines. Record material decisions alongside their first implementation, using the next sequential ID. Add a `Decision: D<n>` trailer for each applicable decision and record the commit's short hash here. Preserve Git history and keep personal details out of the log.
-
-Check decision trailers and log history before submission.
+Keep this log under 200 lines. Record material decisions alongside their first implementation, using the next sequential ID. Add a `Decision: D<n>` trailer for each applicable decision and record the commit's short hash here. Preserve Git history and keep personal details out of the log. Check the trailers and log history before submission.
 
 ```sh
-git log --grep="Decision: D1" --oneline
-git log --oneline -- .worklog/README.md
+git log --grep="Decision: D1" --oneline && git log --oneline -- .worklog/README.md
 ```
 
 ## About your build
@@ -188,3 +185,15 @@ git log --oneline -- .worklog/README.md
 - **Agent's role:** The participant chose immediate analysis and a separate carry-forward section. The agent designed the preview, version checks, and atomic acceptance.
 - **Commits:** `9d9dbb4`.
 - **Looking back:** Live Chromium checks split a 30-minute exercise into shorter work, kept earned progress, and restored the revised path. A live goal change saved analysis first and carried the retired completion separately. Fixed replies verified decline and rejected a preview after progress changed.
+
+### D15. Recover from a real OpenAI authentication failure
+
+- **When:** Day 4
+- **Area:** Provider recovery and demo
+- **Context:** The demo needs to show how a real provider error affects an existing path.
+- **Options considered:** Simulate a failure locally or change the local key and reproduce an actual OpenAI rejection.
+- **Choice:** Rehearse with an invalid key using the normal provider adapter. Offer a saved-request retry. Allow enough time on the chat route for two bounded provider calls.
+- **Why:** The same error path serves the demo and real provider failures. Learners can continue exercising on a current path while chat is unavailable.
+- **Agent's role:** The participant rejected the initial simulation switch and directed the real invalid-key flow. The agent removed the switch and verified recovery.
+- **Commits:** Pending.
+- **Looking back:** Fixed replies exercised timeouts and malformed responses. Chromium verified a live analysis and path, recovery from a real OpenAI HTTP 401, and a successful retry that preserved progress recorded during the failure.

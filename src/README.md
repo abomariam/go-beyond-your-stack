@@ -28,6 +28,8 @@ The [learning path module](learning_paths/README.md) generates the first exercis
 
 The [revision service](learning_paths/revision/README.md) prepares exercise changes after chat publishes any new profile and analysis. Acceptance checks the profile, analysis, path, and progress versions, then archives and replaces the exercises in one transaction. See [D14](../.worklog/README.md#d14-preview-exercise-revisions-after-saving-updated-analysis).
 
+An OpenAI authentication error follows the normal provider failure path. The server logs the upstream HTTP status and the workspace receives the saved turn’s failure state. The chat route allows 60 seconds for coaching and a follow-up path or revision call. Each provider call has its own 25-second timeout. See [local rehearsal](../README.md#rehearse-provider-failure-locally) and [D15](../.worklog/README.md#d15-recover-from-a-real-openai-authentication-failure).
+
 ## Confirmed profiles
 
 [`profiles.rs`](profiles.rs) uses the resolved internal plan ID to read a confirmed profile and its ordered skills in one query. A save compares the expected version, replaces the profile and skill list in one transaction, and returns the committed version. An unconfirmed plan returns no profile. See the [database contract](../database/README.md#confirmed-profiles) and [D5](../.worklog/README.md#d5-store-one-confirmed-profile-per-plan).
@@ -56,7 +58,7 @@ The [revision service](learning_paths/revision/README.md) prepares exercise chan
 
 The [plan handlers](http/handlers/plans.rs) use the storage functions above. All plan API endpoints send `Cache-Control: no-store`, including on errors. A storage failure returns HTTP 500 with `{"message":"Plan storage is unavailable."}`. The [plan tests](../tests/README.md#current-coverage) check both Inertia pages and the bearer API. The [profile API examples](../docs/03-skill-profile/02-expose-profile-api-and-catalog.md#http-contract) give the complete payload and response shapes. The [browser contract](../resources/README.md) covers creating, copying, and reopening a plan.
 
-The confirmed chat snapshot includes `chat: {turn,status}` and `analysis: {profileVersion,revision,goal,requirements}` when saved. The path includes its generation `status`, `revision`, `paceMinutes`, source `analysisRevision`, source `profileVersion`, and saved `goal`. Revisions add `revision: {id,status,preview}`, optional `pathHistory` snapshots, and optional `carriedCompleted` for retired completed exercises.
+The confirmed chat snapshot includes `chat: {turn,status}` and `analysis: {profileVersion,revision,goal,requirements}` when saved. The path includes its generation `status`, `revision`, `paceMinutes`, source `analysisRevision`, source `profileVersion`, and saved `goal`. Revisions add `revision: {id,status,request,preview}`, optional `pathHistory` snapshots, and optional `carriedCompleted` for retired completed exercises.
 
 ## Working rules
 

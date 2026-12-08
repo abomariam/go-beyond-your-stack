@@ -397,3 +397,119 @@ async fn a_goal_change_saves_analysis_immediately_and_lists_obsolete_completions
     http.assert_sent_count(2);
     Ok(())
 }
+
+#[laravel::test(app = app::testing::with_openai_fixture)]
+async fn retrying_a_malformed_revision_keeps_progress_recorded_during_the_outage(
+    app: Application,
+) -> laravel::Result<()> {
+    let plan = seed(&app, "Build an API during the recovery test").await?;
+    update(&app, &plan.auth, &plan.ids[0], "already_known", 200).await;
+    let before = read(&app, &plan.auth).await;
+    let refreshed = openai_output(json!({"paceMinutes": 15, "exercises": [
+        retained("A", &plan.ids[0], 15, &[]),
+        retained("B", &plan.ids[1], 15, &["A"]),
+        retained("C", &plan.ids[2], 15, &["B"])
+    ]}));
+    let malformed = client::response().json(json!({
+        "status": "completed",
+        "output": [{"type": "message", "content": [{"type": "output_text", "text": "{malformed"}]}]
+    }));
+    let http = client::fake()
+        .with(
+            RESPONSES,
+            client::sequence()
+                .push(coach_revision())
+                .push(malformed)
+                .push(refreshed),
+        )
+        .prevent_stray_requests();
+    let request = "Use 15-minute practice sessions for my remaining work.";
+    let failed = send(&app, &plan, 0, request).await;
+    assert_eq!(failed["revision"]["status"], "failed");
+    assert_eq!(failed["revision"]["request"], request);
+    assert_eq!(failed["path"], before["path"]);
+    assert_eq!(read(&app, &plan.auth).await, failed);
+
+    update(&app, &plan.auth, &plan.ids[1], "completed", 200).await;
+    let proposed = decide(&app, &plan, &failed["revision"]["id"], "retry", 200).await;
+    assert_eq!(proposed["revision"]["status"], "ready");
+    assert_eq!(proposed["revision"]["request"], request);
+    assert_eq!(
+        proposed["revision"]["preview"]["previous"]["tasks"][1]["status"],
+        "completed"
+    );
+    assert_eq!(
+        proposed["revision"]["preview"]["progress"],
+        json!({"completed": 1, "alreadyKnown": 1, "remaining": 1})
+    );
+    decide(&app, &plan, &failed["revision"]["id"], "retry", 409).await;
+    let accepted = decide(&app, &plan, &proposed["revision"]["id"], "accept", 200).await;
+    assert_eq!(accepted["path"]["tasks"][1]["id"], plan.ids[1]);
+    assert_eq!(accepted["path"]["tasks"][1]["status"], "completed");
+    assert_eq!(accepted["path"]["nextTaskId"], plan.ids[2]);
+    assert_eq!(
+        accepted["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|message| message["body"] == request)
+            .count(),
+        1
+    );
+    let requests = http.sent();
+    assert_eq!(requests.len(), 3);
+    let retried = requests[2].data();
+    let context: Value = serde_json::from_str(retried["input"][0]["content"].as_str().unwrap()).unwrap();
+    assert_eq!(context["request"], request);
+    assert_eq!(context["savedPath"]["tasks"][1]["status"], "completed");
+    Ok(())
+}
+
+#[laravel::test(app = app::testing::with_openai_fixture)]
+async fn invalid_provider_credentials_keep_the_saved_path_usable(app: Application) -> laravel::Result<()> {
+    let plan = seed(&app, "Build an API with a temporarily unavailable assistant").await?;
+    let before = read(&app, &plan.auth).await;
+    let diagnostic = "synthetic provider authentication diagnostic";
+    let http = client::fake()
+        .with(
+            RESPONSES,
+            client::sequence()
+                .push(
+                    client::response()
+                        .status(401)
+                        .json(json!({"error": {"message": diagnostic}})),
+                )
+                .push(openai_output(
+                    json!({"message": "Start with the next available exercise.", "revisePath": false,
+            "changes": null, "requirements": null}),
+                )),
+        )
+        .prevent_stray_requests();
+    let request = "Can you explain what I should do next?";
+    let failed = send(&app, &plan, 0, request).await;
+    assert_eq!(failed["chat"]["status"], "failed");
+    assert_eq!(failed["path"], before["path"]);
+    assert!(!failed.to_string().contains(diagnostic));
+    assert_eq!(read(&app, &plan.auth).await, failed);
+    update(&app, &plan.auth, &plan.ids[0], "completed", 200).await;
+    let recovered = app
+        .post(CHAT)
+        .header("Authorization", &plan.auth)
+        .json(json!({"action": "retry", "turn": 1}))
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(recovered["chat"]["status"], "idle");
+    assert_eq!(recovered["path"]["tasks"][0]["status"], "completed");
+    assert_eq!(
+        recovered["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|message| message["body"] == request)
+            .count(),
+        1
+    );
+    http.assert_sent_count(2);
+    Ok(())
+}

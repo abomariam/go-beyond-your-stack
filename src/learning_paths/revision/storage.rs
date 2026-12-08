@@ -45,6 +45,7 @@ impl ProposalRow {
 pub(crate) struct ProposalView {
     id: String,
     status: String,
+    request: String,
     preview: Option<Preview>,
 }
 
@@ -311,10 +312,11 @@ pub(crate) async fn load(plan_id: i64) -> laravel::Result<Option<ProposalView>> 
     struct View {
         id: String,
         status: String,
+        request: String,
         preview: Option<String>,
     }
     db::query!(
-        "SELECT r.id::text AS id, r.preview::text AS preview,
+        "SELECT r.id::text AS id, r.request, r.preview::text AS preview,
             CASE WHEN r.state = 'working' AND r.claimed_until <= clock_timestamp() THEN 'failed'
                  WHEN r.state IN ('ready', 'working') AND (
                     r.profile_version <> p.version OR r.analysis_revision <> a.revision
@@ -336,6 +338,7 @@ pub(crate) async fn load(plan_id: i64) -> laravel::Result<Option<ProposalView>> 
         Ok(ProposalView {
             id: row.id,
             status: row.status,
+            request: row.request,
             preview,
         })
     })

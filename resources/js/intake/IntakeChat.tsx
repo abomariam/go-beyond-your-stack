@@ -144,7 +144,10 @@ export default function IntakeChat({ token, data, manual, onUpdate, onManual }: 
             )}
             {status === 'failed' && turn !== undefined && !sending && (
                 <div className="space-y-2">
-                    <p role="alert" className="text-red-800">The assistant couldn’t reply. Your message is saved.</p>
+                    <p role="alert" className="text-red-800">The assistant couldn’t respond. Your message is saved, and you can retry it.</p>
+                    {data.path?.status === 'ready' && !data.path.readOnly && (
+                        <p className="text-sm text-slate-700">You can still work through your saved exercises.</p>
+                    )}
                     <button type="button" className={linkClass} onClick={() => void send({ action: 'retry', turn })}>Retry assistant</button>
                 </div>
             )}

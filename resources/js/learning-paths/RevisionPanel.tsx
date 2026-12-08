@@ -13,7 +13,7 @@ function pace(minutes: number | null) {
 }
 
 export default function RevisionPanel({token, revision, onUpdate}: RevisionPanelProps) {
-    const [pending, setPending] = useState(false);
+    const [pending, setPending] = useState<'accept' | 'decline' | 'retry' | null>(null);
     const [error, setError] = useState('');
     const request = useRef<AbortController | null>(null);
     useEffect(() => () => request.current?.abort(), []);
@@ -22,7 +22,7 @@ export default function RevisionPanel({token, revision, onUpdate}: RevisionPanel
         if (!revision || request.current) return;
         const controller = new AbortController();
         request.current = controller;
-        setPending(true);
+        setPending(action);
         setError('');
         try {
             const response = await submitPathRevision(token, revision.id, action, controller.signal);
@@ -41,12 +41,13 @@ export default function RevisionPanel({token, revision, onUpdate}: RevisionPanel
         } finally {
             if (!controller.signal.aborted) {
                 request.current = null;
-                setPending(false);
+                setPending(null);
             }
         }
     }
 
     if (!revision || revision.status === 'accepted' || revision.status === 'declined') return null;
+    const preparing = revision.status === 'working' || pending === 'retry';
     const preview = revision.status === 'ready' ? revision.preview : null;
     const previousTasks = new Map(preview?.previous.tasks.map(task => [task.id, task]));
     const proposedTitles = new Map(preview?.tasks.map(task => [task.key, task.action]));
@@ -54,14 +55,15 @@ export default function RevisionPanel({token, revision, onUpdate}: RevisionPanel
     const removed = preview?.previous.tasks.filter(task => !retainedIds.has(task.id)) ?? [];
 
     return (
-        <section aria-labelledby="revision-title" aria-busy={pending} className="space-y-4 rounded-xl border border-teal-300 bg-white p-6">
+        <section aria-labelledby="revision-title" aria-busy={pending !== null} className="space-y-4 rounded-xl border border-teal-300 bg-white p-6">
             <h2 id="revision-title" className="text-xl font-semibold">Review path revision</h2>
-            {revision.status === 'working' && <p role="status">Preparing the revision…</p>}
-            {revision.status === 'failed' && <p role="alert">Couldn’t prepare a revision. Your saved exercises and progress are still available.</p>}
-            {revision.status === 'stale' && <p role="alert">Your plan or progress changed. Refresh the preview before accepting.</p>}
+            {!preview && <p className="whitespace-pre-wrap break-words text-sm text-slate-700"><strong>Saved request</strong> · {revision.request}</p>}
+            {preparing && <p role="status">Preparing the revision…</p>}
+            {!preparing && revision.status === 'failed' && <p role="alert">Couldn’t prepare a revision. Your request, exercises, and progress are saved.</p>}
+            {!preparing && revision.status === 'stale' && <p role="alert">Your plan or progress changed. Refresh the preview before accepting.</p>}
             {error && <p role="alert" className="text-red-800">{error}</p>}
-            {(revision.status === 'failed' || revision.status === 'stale') && (
-                <button type="button" disabled={pending} onClick={() => void submit('retry')}
+            {!preparing && (revision.status === 'failed' || revision.status === 'stale') && (
+                <button type="button" disabled={pending !== null} onClick={() => void submit('retry')}
                     className="rounded-md bg-teal-800 px-4 py-2 font-medium text-white disabled:opacity-60">
                     {revision.status === 'stale' ? 'Refresh revision preview' : 'Retry revision'}
                 </button>
@@ -124,11 +126,11 @@ export default function RevisionPanel({token, revision, onUpdate}: RevisionPanel
                         </div>
                     )}
                     <div className="flex flex-wrap gap-2">
-                        <button type="button" disabled={pending} onClick={() => void submit('accept')}
+                        <button type="button" disabled={pending !== null} onClick={() => void submit('accept')}
                             className="rounded-md bg-teal-800 px-4 py-2 font-medium text-white disabled:opacity-60">
                             Accept revision
                         </button>
-                        <button type="button" disabled={pending} onClick={() => void submit('decline')}
+                        <button type="button" disabled={pending !== null} onClick={() => void submit('decline')}
                             className="rounded-md border border-teal-800 px-4 py-2 font-medium text-teal-800 disabled:opacity-60">
                             Decline revision
                         </button>

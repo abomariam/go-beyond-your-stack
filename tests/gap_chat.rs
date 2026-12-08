@@ -308,3 +308,69 @@ async fn chat_clarifies_and_can_evaluate_custom_skills_or_show_a_covered_goal(ap
     http.assert_sent_count(4);
     Ok(())
 }
+
+#[laravel::test(app = with_openai_fixture)]
+async fn a_timed_out_initial_path_can_retry_from_saved_analysis(app: Application) -> laravel::Result<()> {
+    const RETRY: &str = "/api/plans/current/path/retry";
+    let fastapi = requirement(
+        Some(430),
+        "FastAPI",
+        "beginner",
+        Value::Null,
+        "The goal needs FastAPI routing.",
+        "Expose a book response through GET /books.",
+    );
+    let http = client::fake()
+        .with(
+            RESPONSES,
+            client::sequence()
+                .push(completion("FastAPI routing is the gap.", json!([fastapi]), Value::Null))
+                .push(client::response().status(504))
+                .push(output(json!({"exercises": [
+                    exercise("route", "catalog:430", "Expose GET /books", &[])
+                ]}))),
+        )
+        .prevent_stray_requests();
+    let auth = plan(
+        &app,
+        "Build a book API",
+        Some("I can already write Python scripts."),
+        json!([
+            {"name": "Python", "level": "intermediate"}
+        ]),
+    )
+    .await?;
+    let request = "What do I need to practice for the book API?";
+    let failed = message(&app, &auth, 0, request).await;
+    assert_eq!(failed["chat"]["status"], "idle");
+    assert_eq!(failed["path"]["status"], "failed");
+    assert_eq!(failed["path"]["tasks"], json!([]));
+    assert_eq!(failed["profile"]["goal"], "Build a book API");
+    assert_eq!(failed["analysis"]["requirements"][0]["skill"], "FastAPI");
+    assert_eq!(read(&app, &auth).await, failed);
+
+    let recovered = app.post(RETRY).header("Authorization", &auth).await.assert_ok().json();
+    assert_eq!(recovered["path"]["status"], "ready");
+    assert_eq!(recovered["path"]["tasks"].as_array().unwrap().len(), 1);
+    assert_eq!(recovered["analysis"], failed["analysis"]);
+    assert_eq!(recovered["messages"], failed["messages"]);
+    assert_eq!(
+        recovered["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|message| message["body"] == request)
+            .count(),
+        1
+    );
+    app.post(RETRY)
+        .header("Authorization", &auth)
+        .await
+        .assert_status(409)
+        .assert_exact_json(&recovered);
+    assert_eq!(read(&app, &auth).await, recovered);
+    let sent = http.sent();
+    assert_eq!(sent.len(), 3);
+    assert_eq!(sent[1].data()["input"], sent[2].data()["input"]);
+    Ok(())
+}

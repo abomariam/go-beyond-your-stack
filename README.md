@@ -83,6 +83,16 @@ Ask in chat to change the exercises, pace, or goal. Updated analysis saves as so
 
 Use **Copy plan link** to revisit the conversation, profile, analysis, exercises, and progress in a private window. Anyone with the link can read and update the plan. See the [intake walkthrough](docs/04-chat-intake.md#verify-in-isolation), [gap analysis walkthrough](docs/05-gap-analysis.md#verify-in-isolation), [learning path walkthrough](docs/06-learning-path.md#verify-in-isolation), and [progress walkthrough](docs/07-progress.md#verify-in-isolation).
 
+### Rehearse provider failure locally
+
+Generate a path with a working key, then temporarily replace `OPENAI_API_KEY` in the local `.env` with an invalid value. Recreate the app container to load the change.
+
+```sh
+docker compose up -d --no-build --no-deps app
+```
+
+Send a chat message from the saved plan. OpenAI rejects the request and the workspace shows **Retry assistant** alongside the saved message. The current path still accepts progress. Restore the working key in `.env`, run the same Compose command, and select **Retry assistant**. See the [recovery walkthrough](docs/09-recovery.md#evaluate-the-integrated-product).
+
 The initial image download and Rust compilation can take several minutes. On subsequent starts, run `docker compose up`. Run `docker compose run --rm app laravel migrate` again when migrations change. React changes hot-reload through Vite on port 5173, and Rust changes trigger a rebuild. If either host port is occupied, choose free ports in `.env` and use the configured app port in the browser.
 
 ```sh

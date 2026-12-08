@@ -1,4 +1,9 @@
-use laravel::{db, http::StatusCode, prelude::*};
+use laravel::{
+    db,
+    http::{StatusCode, middleware::Timeout},
+    prelude::*,
+    time::ToSpan,
+};
 use serde_json::json;
 use std::time::Duration;
 
@@ -14,7 +19,10 @@ pub fn routes(route: &mut Router) {
         route.post("/plans", plans::store);
         route.get("/plans/current", plans::current);
         route.post("/plans/current/intake", plans::submit_intake);
-        route.post("/plans/current/chat", plans::submit_chat);
+        // Coaching can call the provider again to generate a path or revision.
+        route
+            .post("/plans/current/chat", plans::submit_chat)
+            .middleware(Timeout::after(60.seconds()));
         route.post("/plans/current/path/retry", plans::retry_path);
         route.put("/plans/current/path/progress", plans::save_progress);
         route.post("/plans/current/path/revision", plans::update_revision);

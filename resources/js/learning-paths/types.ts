@@ -40,6 +40,7 @@ export interface RevisionExercise {
 export interface PathRevision {
     id: string;
     status: 'working' | 'ready' | 'failed' | 'stale' | 'accepted' | 'declined';
+    request: string;
     preview: {
         previous: LearningPath;
         goal: string;

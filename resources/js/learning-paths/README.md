@@ -6,4 +6,6 @@ Opening the plan restores recorded outcomes and pending prerequisites. The [conv
 
 [`RevisionPanel.tsx`](RevisionPanel.tsx) shows saved and proposed goals, pacing, exercises, and counts. The learner can accept or decline, and a stale preview offers a refresh against current progress. [`PathHistory.tsx`](PathHistory.tsx) displays earlier paths and retired completed work separately from active progress.
 
+The revision panel shows the saved request on failure and offers **Retry revision**. While retrying, it shows generation status and leaves the current path available for progress.
+
 See the [learning path walkthrough](../../../docs/06-learning-path.md#verify-in-isolation), [progress walkthrough](../../../docs/07-progress.md#verify-in-isolation), [revision walkthrough](../../../docs/08-plan-revisions.md#verify-in-isolation), and [D14](../../../.worklog/README.md#d14-preview-exercise-revisions-after-saving-updated-analysis).
