@@ -6,7 +6,7 @@
 
 | Planned file | Responsibility |
 |---|---|
-| `resources/js/pages/SavedPlan.tsx` | Accept the `skillCatalog` Inertia prop. Extend the ready state for the existing fragment-keyed `Conversation` component with `profile: ConfirmedProfile \\| null`. Insert the profile panel between Conversation and Learning path, pass the first stored learner message as the initial goal, and expose a callback to refetch the current plan after a conflict. |
+| `resources/js/pages/SavedPlan.tsx` | Accept the `skillCatalog` Inertia prop. Extend the ready state for the existing fragment-keyed `Conversation` component with `profile: ConfirmedProfile \\| null`. Render the profile panel below the main workspace, pass the first stored learner message as the initial goal, and expose a callback to refetch the current plan after a conflict. |
 | `resources/js/profiles/types.ts` | Define `SkillLevel`, `CatalogSkill`, `ProfileSkill`, `ConfirmedProfile`, `ProfileDraft`, and `SaveProfileRequest` matching the [API contract](02-expose-profile-api-and-catalog.md#http-contract). Draft rows have a stable local key and can have an unset level. Confirmed rows carry the server's name, catalog ID or null, and level. |
 | `resources/js/profiles/ProfilePanel.tsx` | Switch between `review` and `edit` modes. Own the latest confirmed profile, draft version, submit request, and error state. Render saved goal, experience, and skills, or mount `ProfileForm` when editing. |
 | `resources/js/profiles/ProfileForm.tsx` | Render the controlled goal and experience textareas, the explicit **No prior skills** checkbox, skill name and level fields, add/remove actions, catalog suggestions, and **Confirm profile** and **Cancel** actions. Send draft changes and the submit event to the panel. |

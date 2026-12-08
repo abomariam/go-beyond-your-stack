@@ -32,7 +32,7 @@ export default function SavedPlan({ skillCatalog }: { skillCatalog: CatalogSkill
     return (
         <>
             <AppHeader />
-            <main className="app-page space-y-6">
+            <main className="app-frame space-y-6 py-6 sm:py-8">
                 <header className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-6">
                     <h1 className="page-title">Saved plan</h1>
                     <a href="/plans/new" className="button-secondary">New plan</a>
@@ -159,32 +159,42 @@ function Conversation({ token, skillCatalog }: { token: string; skillCatalog: Ca
 
     const assistantDraft = manual ? undefined : transcript.intake?.draft ?? undefined;
     return (
-        <>
-            <IntakeChat token={token} data={transcript} manual={manual} onUpdate={updatePlan} onManual={setManual} />
-            {(!transcript.intake || manual || assistantDraft) && (
-                <ProfilePanel key={manual ? 'manual' : 'chat'} token={token} catalog={skillCatalog}
-                    initialProfile={transcript.profile} assistantDraft={assistantDraft}
-                    initialGoal={openingGoal}
-                    loadLatestProfile={loadLatestProfile} onSaved={profileSaved} />
-            )}
-            {transcript.profile && <GapSummary analysis={transcript.analysis} profileVersion={transcript.profile.version} />}
-            <RevisionPanel token={token} revision={transcript.revision} onUpdate={updatePlan} />
-            <SavedLearningPath token={token} data={transcript} onUpdate={updatePlan} />
-            <PathHistory history={transcript.pathHistory} completed={transcript.carriedCompleted} />
-            <section className="space-y-3 border-t border-line pt-5" aria-label="Plan link">
-                <p className="text-sm text-muted">Keep this link to return to your plan. Anyone with it can read the conversation and edit the profile.</p>
-                <button type="button" onClick={copyLink} className="button-primary">
-                    Copy plan link
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_clamp(20rem,32vw,23rem)] lg:grid-rows-[auto_1fr]">
+            <div className="min-w-0 space-y-4">
+                <button type="button" className="button-secondary lg:hidden"
+                    onClick={() => document.getElementById('conversation')?.focus()}>
+                    Open conversation
                 </button>
-                <p role="status">{copied ? 'Plan link copied.' : ''}</p>
-                {manualLink && (
-                    <label className="block text-sm font-medium">
-                        Select and copy your plan link
-                        <input readOnly value={manualLink} onFocus={event => event.target.select()}
-                            className="mt-2 form-control" />
-                    </label>
+                <RevisionPanel token={token} revision={transcript.revision} onUpdate={updatePlan} />
+                <SavedLearningPath token={token} data={transcript} onUpdate={updatePlan} />
+            </div>
+            <aside className="min-w-0 lg:sticky lg:top-6 lg:col-start-2 lg:row-span-2 lg:row-start-1" aria-label="Plan assistant">
+                <IntakeChat token={token} data={transcript} manual={manual} onUpdate={updatePlan} onManual={setManual} />
+            </aside>
+            <div className="min-w-0 space-y-6">
+                {(!transcript.intake || manual || assistantDraft) && (
+                    <ProfilePanel key={manual ? 'manual' : 'chat'} token={token} catalog={skillCatalog}
+                        initialProfile={transcript.profile} assistantDraft={assistantDraft}
+                        initialGoal={openingGoal}
+                        loadLatestProfile={loadLatestProfile} onSaved={profileSaved} />
                 )}
-            </section>
-        </>
+                {transcript.profile && <GapSummary analysis={transcript.analysis} profileVersion={transcript.profile.version} />}
+                <PathHistory history={transcript.pathHistory} completed={transcript.carriedCompleted} />
+                <section className="space-y-3 border-t border-line pt-5" aria-label="Plan link">
+                    <p className="text-sm text-muted">Keep this link to return to your plan. Anyone with it can read the conversation and edit the profile.</p>
+                    <button type="button" onClick={copyLink} className="button-primary">
+                        Copy plan link
+                    </button>
+                    <p role="status">{copied ? 'Plan link copied.' : ''}</p>
+                    {manualLink && (
+                        <label className="block text-sm font-medium">
+                            Select and copy your plan link
+                            <input readOnly value={manualLink} onFocus={event => event.target.select()}
+                                className="mt-2 form-control" />
+                        </label>
+                    )}
+                </section>
+            </div>
+        </div>
     );
 }

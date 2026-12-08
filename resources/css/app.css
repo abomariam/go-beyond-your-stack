@@ -81,6 +81,34 @@
         @apply rounded-panel border border-line bg-surface p-5 shadow-panel sm:p-6;
     }
 
+    .coach-panel {
+        height: clamp(21rem, 65dvh, 34rem);
+    }
+
+    @media (min-width: 64rem) {
+        .coach-panel {
+            height: clamp(21rem, calc(100dvh - 3rem), 44rem);
+        }
+    }
+
+    .coach-typing-dot {
+        @apply size-1.5 rounded-full bg-current;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .coach-typing-dot {
+            animation: coach-typing 1.2s ease-in-out infinite;
+        }
+
+        .coach-typing-dot:nth-child(2) { animation-delay: 120ms; }
+        .coach-typing-dot:nth-child(3) { animation-delay: 240ms; }
+    }
+
+    @keyframes coach-typing {
+        0%, 60%, 100% { opacity: .45; transform: translateY(0); }
+        30% { opacity: 1; transform: translateY(-.2rem); }
+    }
+
     .button-primary, .button-secondary, .button-highlight {
         @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-control border px-4 py-2.5 text-sm leading-5 font-semibold transition-colors motion-reduce:transition-none disabled:opacity-60;
     }
