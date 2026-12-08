@@ -4,7 +4,7 @@
 
 A developer describes their current skills and a goal in chat, checks what the app understood, and gets an ordered set of exercises they can work through. The goal can be a role, project, or new stack. The learner can return through the plan's link, record progress, or ask for a different path as their needs change.
 
-The workspace at `/` shows a scripted conversation, confirmed sample profile, gap analysis, and three exercises with local progress and reset. **New plan** starts live chat intake with an editable profile draft and a manual entry option. After confirmation, chat can explain and update gap analysis. The first saved analysis generates an ordered exercise path. The conversation, profile, analysis, and path reopen through the plan link. The [project README](../README.md) covers the hackathon brief and local setup.
+The workspace at `/` shows a scripted conversation, confirmed sample profile, gap analysis, and three exercises with local progress and reset. **New plan** starts live chat intake with an editable profile draft and a manual entry option. After confirmation, chat can explain and update gap analysis. The first saved analysis generates an ordered exercise path with persistent progress. The conversation, profile, analysis, exercises, and outcomes reopen through the plan link. The [project README](../README.md) covers the hackathon brief and local setup.
 
 ### The learner's experience
 

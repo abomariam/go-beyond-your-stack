@@ -1,3 +1,4 @@
+mod progress;
 mod storage;
 
 use std::{
@@ -13,6 +14,7 @@ use crate::{
     openai::{InputMessage, OpenAiClient, ResponseError},
 };
 
+pub(crate) use progress::{Outcome, OutcomeResult, record_outcome};
 pub(crate) use storage::{Trigger, generate, load};
 
 const INSTRUCTIONS: &str = "

@@ -1,3 +1,6 @@
+export type TaskStatus = 'remaining' | 'completed' | 'already_known';
+export type TaskOutcome = Exclude<TaskStatus, 'remaining'>;
+
 export interface LearningTask {
     id: string;
     gapId: string;
@@ -6,6 +9,8 @@ export interface LearningTask {
     finishCondition: string;
     estimatedMinutes: number;
     prerequisiteIds: string[];
+    unmetPrerequisiteIds: string[];
+    status: TaskStatus;
 }
 
 export interface LearningPath {
@@ -13,6 +18,8 @@ export interface LearningPath {
     analysisRevision: number;
     profileVersion: number;
     goal: string;
+    readOnly: boolean;
     tasks: LearningTask[];
     nextTaskId: string | null;
+    progress: { completed: number; alreadyKnown: number; remaining: number };
 }

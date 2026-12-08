@@ -1,11 +1,14 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use laravel::{Error, db};
 use serde::{Deserialize, Serialize};
 
 use crate::{gaps::Analysis, openai::ResponseError, plans::lock_plan};
 
-use super::{Task, draft};
+use super::{
+    Task, draft,
+    progress::{Progress, TaskStatus},
+};
 
 #[derive(Clone, Copy)]
 pub(crate) enum Trigger {
@@ -33,6 +36,7 @@ struct PathRow {
     analysis_revision: i32,
     profile_version: i32,
     goal: String,
+    read_only: bool,
     tasks: String,
 }
 
@@ -43,8 +47,10 @@ pub(crate) struct LearningPath {
     analysis_revision: i32,
     profile_version: i32,
     goal: String,
+    read_only: bool,
     tasks: Vec<SavedTask>,
     next_task_id: Option<String>,
+    progress: Progress,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -57,6 +63,9 @@ struct SavedTask {
     finish_condition: String,
     estimated_minutes: i32,
     prerequisite_ids: Vec<String>,
+    status: TaskStatus,
+    #[serde(default)]
+    unmet_prerequisite_ids: Vec<String>,
 }
 
 pub(crate) async fn load(plan_id: i64) -> laravel::Result<Option<LearningPath>> {
@@ -64,36 +73,61 @@ pub(crate) async fn load(plan_id: i64) -> laravel::Result<Option<LearningPath>> 
         "SELECT CASE WHEN p.status = 'working' AND p.claimed_until <= clock_timestamp()
                     THEN 'failed' ELSE p.status END AS status,
                 p.analysis_revision, p.profile_version, p.goal,
+                (p.analysis_revision <> a.revision OR p.profile_version <> profile.version) AS read_only,
                 COALESCE((SELECT json_agg(json_build_object(
                     'id', t.id::text, 'gapId', t.gap_id, 'gapSkill', t.gap_skill,
                     'action', t.action, 'finishCondition', t.finish_condition,
-                    'estimatedMinutes', t.estimated_minutes,
+                    'estimatedMinutes', t.estimated_minutes, 'status', t.status,
                     'prerequisiteIds', COALESCE((
                        SELECT json_agg(parent.id::text ORDER BY parent.position)
                        FROM plan_learning_prerequisites r
                        JOIN plan_learning_tasks parent ON parent.plan_id = r.plan_id AND parent.id = r.prerequisite_id
                        WHERE r.plan_id = t.plan_id AND r.task_id = t.id), '[]'::json)
                 ) ORDER BY t.position)::text FROM plan_learning_tasks t WHERE t.plan_id = p.plan_id), '[]') AS tasks
-         FROM plan_learning_paths p WHERE p.plan_id = {plan_id}"
+         FROM plan_learning_paths p
+         JOIN plan_gap_analyses a ON a.plan_id = p.plan_id
+         JOIN plan_profiles profile ON profile.plan_id = p.plan_id
+         WHERE p.plan_id = {plan_id}"
     )
     .select_as::<PathRow>()
     .await?
     .into_iter()
     .next()
     .map(|row| {
-        let tasks: Vec<SavedTask> =
+        let mut tasks: Vec<SavedTask> =
             serde_json::from_str(&row.tasks).map_err(|_| Error::msg("Invalid saved exercises"))?;
-        let next_task_id = tasks
+        let fulfilled: HashSet<_> = tasks
             .iter()
-            .find(|task| task.prerequisite_ids.is_empty())
-            .map(|task| task.id.clone());
+            .filter(|task| task.status != TaskStatus::Remaining)
+            .map(|task| task.id.clone())
+            .collect();
+        let mut progress = Progress::default();
+        let mut next_task_id = None;
+        for task in &mut tasks {
+            progress.record(task.status);
+            task.unmet_prerequisite_ids = task
+                .prerequisite_ids
+                .iter()
+                .filter(|id| !fulfilled.contains(*id))
+                .cloned()
+                .collect();
+            if !row.read_only
+                && next_task_id.is_none()
+                && task.status == TaskStatus::Remaining
+                && task.unmet_prerequisite_ids.is_empty()
+            {
+                next_task_id = Some(task.id.clone());
+            }
+        }
         Ok(LearningPath {
             status: row.status,
             analysis_revision: row.analysis_revision,
             profile_version: row.profile_version,
             goal: row.goal,
+            read_only: row.read_only,
             tasks,
             next_task_id,
+            progress,
         })
     })
     .transpose()

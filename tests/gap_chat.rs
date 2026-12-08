@@ -183,7 +183,9 @@ async fn chat_reuses_the_profile_answers_questions_and_saves_a_validated_refresh
     assert_eq!(changed["analysis"]["profileVersion"], 2);
     assert_eq!(changed["analysis"]["requirements"][1]["status"], "met");
     assert_eq!(changed["analysis"]["requirements"][1]["remainingOutcome"], Value::Null);
-    assert_eq!(changed["path"], first["path"]);
+    assert_eq!(changed["path"]["tasks"], first["path"]["tasks"]);
+    assert_eq!(changed["path"]["readOnly"], true);
+    assert_eq!(changed["path"]["nextTaskId"], Value::Null);
     assert_eq!(changed["analysis"]["revision"], 2);
     assert_eq!(changed["path"]["analysisRevision"], 1);
 

@@ -164,3 +164,15 @@ git log --oneline -- .worklog/README.md
 - **Agent's role:** The agent designed validation and storage for the agreed generation behavior.
 - **Commits:** `805c427`.
 - **Looking back:** Fixed replies verified coverage and dependency rejection, ordered saves, and recovery after an expired attempt. Live FastAPI and Gleam paths had observable outcomes, and reopening the FastAPI link preserved the order and next exercise.
+
+### D13. Record final outcomes only on the current path
+
+- **When:** Day 3
+- **Area:** Task progress and path eligibility
+- **Context:** Learners need to resume practice with separate counts for completed and already-known exercises. A newer profile or analysis can supersede a path.
+- **Options considered:** Allow outcome changes or keep the first recorded outcome. Leave superseded exercises actionable or show their progress in read-only mode.
+- **Choice:** Keep the first outcome for an eligible task. Either outcome satisfies prerequisites. Make superseded paths read-only and preserve their outcomes for the later revision flow.
+- **Why:** A repeated request cannot double-count progress or change the recorded outcome. Learners can see what they already completed while working only from the latest path.
+- **Agent's role:** The participant chose final outcomes and read-only superseded paths. They directed that completed work carry into the future revision flow.
+- **Commits:** Pending.
+- **Looking back:** PostgreSQL tests checked replays, blocked and cross-plan writes, and read-only paths. Chromium verified both outcomes, private-window resume, completion, and preserving progress after a profile edit.

@@ -50,10 +50,12 @@ The [learning path migration](migrations/2026_12_07_000004_create_learning_paths
 | Table | Stored values |
 |---|---|
 | `plan_learning_paths` | One row per plan. Stores the source analysis revision, source profile version, goal, and current generation claim or ready result. A ready row with zero tasks represents a covered goal. |
-| `plan_learning_tasks` | Ordered task rows with database-generated IDs, the gap ID and the skill's display name at generation, action, finish condition, and positive minute estimate. |
+| `plan_learning_tasks` | Ordered task rows with database-generated IDs, the gap ID and the skill's display name at generation, action, finish condition, positive minute estimate, and current status. |
 | `plan_learning_prerequisites` | Links tasks within the same plan. Composite foreign keys keep both ends scoped to that plan. |
 
 The [learning path service](../src/learning_paths/README.md) publishes the ready row, exercises, and prerequisites in one transaction. The path keeps its original source revision after a later analysis. See [D11](../.worklog/README.md#d11-generate-the-first-path-automatically-and-retain-saved-exercises) and [D12](../.worklog/README.md#d12-validate-dependencies-and-assign-task-identities-on-the-server).
+
+The [progress migration](migrations/2026_12_07_000005_add_learning_task_progress.rs) gives each existing and new task `remaining` status by default. The current path may record `completed` or `already_known` once per task. Both satisfy prerequisites. A profile or analysis change leaves the task rows and outcomes in place and makes the outdated path read-only. See [D13](../.worklog/README.md#d13-record-final-outcomes-only-on-the-current-path).
 
 ## Working rules
 

@@ -1,5 +1,6 @@
 use laravel::http::{HeaderMap, Json, StatusCode, header};
 use laravel::inertia::{self, Page, props};
+use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::profiles::load_profile;
@@ -101,6 +102,50 @@ pub async fn retry_path(headers: HeaderMap) -> PlanResponse {
         Err(_) => return storage_error(),
     };
     current_data(plan_id, status).await
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ProgressInput {
+    task_id: String,
+    outcome: learning_paths::Outcome,
+}
+
+pub async fn save_progress(headers: HeaderMap, Json(input): Json<Value>) -> PlanResponse {
+    use learning_paths::OutcomeResult;
+
+    let plan_id = match current_plan_id(&headers).await {
+        Ok(plan_id) => plan_id,
+        Err(response) => return response,
+    };
+    let input = serde_json::from_value::<ProgressInput>(input).ok();
+    let progress = input.and_then(|input| {
+        let task_id = input.task_id;
+        let id = task_id
+            .parse::<i64>()
+            .ok()
+            .filter(|id| *id > 0 && task_id.bytes().all(|byte| byte.is_ascii_digit()))?;
+        Some((id, input.outcome))
+    });
+    let Some((task_id, outcome)) = progress else {
+        return (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(json!({ "message": "Choose a saved exercise and a valid outcome." })),
+        );
+    };
+    let reason = match learning_paths::record_outcome(plan_id, task_id, outcome).await {
+        Ok(OutcomeResult::Saved) => return current_data(plan_id, StatusCode::OK).await,
+        Ok(OutcomeResult::Missing) => return (StatusCode::NOT_FOUND, Json(json!({"message": "Exercise not found."}))),
+        Ok(OutcomeResult::ReadOnly) => "This path uses an earlier analysis or profile and is read-only.",
+        Ok(OutcomeResult::Blocked) => "Finish the prerequisite exercises first.",
+        Ok(OutcomeResult::AlreadyRecorded) => "This exercise already has a recorded outcome.",
+        Err(_) => return storage_error(),
+    };
+    let (status, Json(mut data)) = current_data(plan_id, StatusCode::CONFLICT).await;
+    if status == StatusCode::CONFLICT {
+        data["progressError"] = json!(reason);
+    }
+    (status, Json(data))
 }
 
 async fn current_data(plan_id: i64, status: StatusCode) -> PlanResponse {

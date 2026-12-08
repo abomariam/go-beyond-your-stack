@@ -4,6 +4,8 @@
 
 **Starting point.** Seed a saved plan with a profile, gap analysis, and task statuses equivalent to [07](07-progress.md). Provide a fixed revision proposal to verify the state changes. Repeat the pacing example with the live provider to evaluate its usefulness.
 
+The participant asked that completed work on an outdated path carry forward when a replacement path is accepted. Confirm how to display completed exercises whose outcome falls outside the revised goal during revision planning. Outdated paths already preserve their outcomes in read-only mode. See [D13](../.worklog/README.md#d13-record-final-outcomes-only-on-the-current-path).
+
 ## Build
 
 - Send the request, goal, confirmed skills, active outcomes, and progress to the model. Ask for a proposed change with explicit references to any retained tasks. Reassess gaps when the learner changes the goal or corrects the profile.

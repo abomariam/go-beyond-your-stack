@@ -1,6 +1,6 @@
 import type { ConfirmedProfile, IntakeDraft } from '../profiles/types';
 import type { GapAnalysis } from '../gaps/types';
-import type { LearningPath } from '../learning-paths/types';
+import type { LearningPath, TaskOutcome } from '../learning-paths/types';
 
 export interface PlanMessage {
     role: string;
@@ -24,6 +24,15 @@ export function retryLearningPath(token: string, signal: AbortSignal) {
     return fetch('/api/plans/current/path/retry', {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+        signal,
+    });
+}
+
+export function saveTaskOutcome(token: string, taskId: string, outcome: TaskOutcome, signal: AbortSignal) {
+    return fetch('/api/plans/current/path/progress', {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({taskId, outcome}),
         signal,
     });
 }

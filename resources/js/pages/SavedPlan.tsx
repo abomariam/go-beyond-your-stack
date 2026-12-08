@@ -54,7 +54,9 @@ function Conversation({ token, skillCatalog }: { token: string; skillCatalog: Ca
             if (current.analysis && current.analysis.revision > (data.analysis?.revision ?? 0)) {
                 next.analysis = current.analysis;
             }
-            if (current.path?.status === 'ready' && data.path?.status !== 'ready') {
+            if (current.path?.status === 'ready' && (
+                data.path?.status !== 'ready' || current.path.progress.remaining < data.path.progress.remaining
+            )) {
                 next.path = current.path;
             }
             if (current.messages.length > data.messages.length) {
