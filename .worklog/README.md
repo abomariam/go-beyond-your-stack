@@ -183,7 +183,7 @@ Browser UI built with Laravel Rust, React with Inertia, PostgreSQL, and Docker C
 - **Choice:** Replace the demo with browser-local goal history. Remember links on creation and successful opens.
 - **Why:** The server stores only link digests. Browser history retains the learner's links without exposing other learners' plans.
 - **Agent's role:** The participant requested the goal list and removal of the scripted demo. The agent reused the plan-link flow.
-- **Commits:** Pending.
+- **Commits:** `3ffb826`.
 - **Looking back:** Chromium verified creation, renaming, and restoring persisted exercise progress from the homepage.
 
 ### D17. Give saved goals a progress dashboard and share the app theme
@@ -195,5 +195,5 @@ Browser UI built with Laravel Rust, React with Inertia, PostgreSQL, and Docker C
 - **Choice:** Load a summary for each remembered plan and apply a shared palette, type scale, and control styles across pages.
 - **Why:** The summary reuses saved path progress without sending transcripts or consulting the model. Shared styles keep the dashboard and plan workflow visually consistent.
 - **Agent's role:** The agent designed the dashboard and integrated goal metadata from PostgreSQL and the learning path.
-- **Commits:** Pending.
+- **Commits:** `3ffb826`.
 - **Looking back:** Chromium verified saved totals, keyboard resume, and summary retry. Rust coverage verifies the creation timestamp and saved progress fields.
