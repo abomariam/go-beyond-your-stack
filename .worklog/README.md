@@ -174,5 +174,5 @@ git log --oneline -- .worklog/README.md
 - **Choice:** Keep the first outcome for an eligible task. Either outcome satisfies prerequisites. Make superseded paths read-only and preserve their outcomes for the later revision flow.
 - **Why:** A repeated request cannot double-count progress or change the recorded outcome. Learners can see what they already completed while working only from the latest path.
 - **Agent's role:** The participant chose final outcomes and read-only superseded paths. They directed that completed work carry into the future revision flow.
-- **Commits:** Pending.
+- **Commits:** `326c48b`.
 - **Looking back:** PostgreSQL tests checked replays, blocked and cross-plan writes, and read-only paths. Chromium verified both outcomes, private-window resume, completion, and preserving progress after a profile edit.
