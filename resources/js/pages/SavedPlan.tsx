@@ -3,6 +3,8 @@ import GapSummary from '../gaps/GapSummary';
 import IntakeChat from '../intake/IntakeChat';
 import { fetchCurrentPlan, type SavedPlanData } from '../intake/api';
 import SavedLearningPath from '../learning-paths/SavedLearningPath';
+import PathHistory from '../learning-paths/PathHistory';
+import RevisionPanel from '../learning-paths/RevisionPanel';
 import ProfilePanel from '../profiles/ProfilePanel';
 import type { CatalogSkill, ConfirmedProfile } from '../profiles/types';
 
@@ -55,9 +57,18 @@ function Conversation({ token, skillCatalog }: { token: string; skillCatalog: Ca
                 next.analysis = current.analysis;
             }
             if (current.path?.status === 'ready' && (
-                data.path?.status !== 'ready' || current.path.progress.remaining < data.path.progress.remaining
+                data.path?.status !== 'ready' || current.path.revision > data.path.revision
+                || (current.path.revision === data.path.revision && current.path.progress.remaining < data.path.progress.remaining)
             )) {
                 next.path = current.path;
+            }
+            if ((current.pathHistory?.length ?? 0) > (data.pathHistory?.length ?? 0)) {
+                next.pathHistory = current.pathHistory;
+                next.carriedCompleted = current.carriedCompleted;
+            }
+            if (current.revision && (!data.revision || BigInt(current.revision.id) > BigInt(data.revision.id)
+                || (current.revision.id === data.revision.id && current.messages.length > data.messages.length))) {
+                next.revision = current.revision;
             }
             if (current.messages.length > data.messages.length) {
                 next.messages = current.messages;
@@ -141,7 +152,9 @@ function Conversation({ token, skillCatalog }: { token: string; skillCatalog: Ca
                     loadLatestProfile={loadLatestProfile} onSaved={profileSaved} />
             )}
             {transcript.profile && <GapSummary analysis={transcript.analysis} profileVersion={transcript.profile.version} />}
+            <RevisionPanel token={token} revision={transcript.revision} onUpdate={updatePlan} />
             <SavedLearningPath token={token} data={transcript} onUpdate={updatePlan} />
+            <PathHistory history={transcript.pathHistory} completed={transcript.carriedCompleted} />
             <section className="space-y-3 border-t border-slate-200 pt-5" aria-label="Plan link">
                 <p className="text-sm text-slate-700">Keep this link to return to your plan. Anyone with it can read the conversation and edit the profile.</p>
                 <button type="button" onClick={copyLink} className="rounded-md bg-teal-800 px-4 py-2 font-medium text-white">

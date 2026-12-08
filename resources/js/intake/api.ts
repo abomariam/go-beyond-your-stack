@@ -1,6 +1,6 @@
 import type { ConfirmedProfile, IntakeDraft } from '../profiles/types';
 import type { GapAnalysis } from '../gaps/types';
-import type { LearningPath, TaskOutcome } from '../learning-paths/types';
+import type { CarriedExercise, LearningPath, PathRevision, TaskOutcome } from '../learning-paths/types';
 
 export interface PlanMessage {
     role: string;
@@ -13,6 +13,9 @@ export interface SavedPlanData {
     chat?: { status: 'idle' | 'working' | 'failed'; turn: number };
     analysis?: GapAnalysis;
     path?: LearningPath;
+    revision?: PathRevision;
+    pathHistory?: LearningPath[];
+    carriedCompleted?: CarriedExercise[];
     intake?: {
         status: 'ready' | 'working' | 'failed' | 'question' | 'draft';
         turn: number;
@@ -33,6 +36,15 @@ export function saveTaskOutcome(token: string, taskId: string, outcome: TaskOutc
         method: 'PUT',
         headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', 'Content-Type': 'application/json' },
         body: JSON.stringify({taskId, outcome}),
+        signal,
+    });
+}
+
+export function submitPathRevision(token: string, proposalId: string, action: 'accept' | 'decline' | 'retry', signal: AbortSignal) {
+    return fetch('/api/plans/current/path/revision', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({proposalId, action}),
         signal,
     });
 }

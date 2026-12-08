@@ -176,3 +176,15 @@ git log --oneline -- .worklog/README.md
 - **Agent's role:** The participant chose final outcomes and read-only superseded paths. They directed that completed work carry into the future revision flow.
 - **Commits:** `326c48b`.
 - **Looking back:** PostgreSQL tests checked replays, blocked and cross-plan writes, and read-only paths. Chromium verified both outcomes, private-window resume, completion, and preserving progress after a profile edit.
+
+### D14. Preview exercise revisions after saving updated analysis
+
+- **When:** Day 4
+- **Area:** Path revisions and progress history
+- **Context:** A learner can change goals, correct the profile, or change the pace after starting exercises.
+- **Options considered:** Preview the analysis and exercises together or save the analysis immediately. Count obsolete completions in the new path or show them separately.
+- **Choice:** Save analysis immediately and require acceptance for exercise revisions. Reuse unchanged outcomes and preserve their progress. List retired completed exercises separately and archive the old path read-only.
+- **Why:** Learners can see the latest gap analysis while deciding how to adapt. Progress counts reflect the revised goal and earlier work remains visible.
+- **Agent's role:** The participant chose immediate analysis and a separate carry-forward section. The agent designed the preview, version checks, and atomic acceptance.
+- **Commits:** Pending.
+- **Looking back:** Live Chromium checks split a 30-minute exercise into shorter work, kept earned progress, and restored the revised path. A live goal change saved analysis first and carried the retired completion separately. Fixed replies verified decline and rejected a preview after progress changed.

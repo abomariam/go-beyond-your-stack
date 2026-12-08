@@ -15,6 +15,8 @@ export interface LearningTask {
 
 export interface LearningPath {
     status: 'working' | 'failed' | 'ready';
+    revision: number;
+    paceMinutes: number | null;
     analysisRevision: number;
     profileVersion: number;
     goal: string;
@@ -22,4 +24,33 @@ export interface LearningPath {
     tasks: LearningTask[];
     nextTaskId: string | null;
     progress: { completed: number; alreadyKnown: number; remaining: number };
+}
+
+export interface RevisionExercise {
+    key: string;
+    gapId: string;
+    gapSkill: string;
+    action: string;
+    finishCondition: string;
+    estimatedMinutes: number;
+    prerequisiteKeys: string[];
+    retainedTaskId: string | null;
+}
+
+export interface PathRevision {
+    id: string;
+    status: 'working' | 'ready' | 'failed' | 'stale' | 'accepted' | 'declined';
+    preview: {
+        previous: LearningPath;
+        goal: string;
+        paceMinutes: number | null;
+        tasks: RevisionExercise[];
+        progress: LearningPath['progress'];
+    } | null;
+}
+
+export interface CarriedExercise {
+    id: string;
+    action: string;
+    finishCondition: string;
 }

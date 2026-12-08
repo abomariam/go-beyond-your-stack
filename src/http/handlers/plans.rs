@@ -119,14 +119,7 @@ pub async fn save_progress(headers: HeaderMap, Json(input): Json<Value>) -> Plan
         Err(response) => return response,
     };
     let input = serde_json::from_value::<ProgressInput>(input).ok();
-    let progress = input.and_then(|input| {
-        let task_id = input.task_id;
-        let id = task_id
-            .parse::<i64>()
-            .ok()
-            .filter(|id| *id > 0 && task_id.bytes().all(|byte| byte.is_ascii_digit()))?;
-        Some((id, input.outcome))
-    });
+    let progress = input.and_then(|input| positive_id(&input.task_id).map(|id| (id, input.outcome)));
     let Some((task_id, outcome)) = progress else {
         return (
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -146,6 +139,62 @@ pub async fn save_progress(headers: HeaderMap, Json(input): Json<Value>) -> Plan
         data["progressError"] = json!(reason);
     }
     (status, Json(data))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum RevisionAction {
+    Accept,
+    Decline,
+    Retry,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct RevisionInput {
+    proposal_id: String,
+    action: RevisionAction,
+}
+
+pub async fn update_revision(headers: HeaderMap, Json(input): Json<Value>) -> PlanResponse {
+    use learning_paths::revision::{self, Decision, DecisionResult};
+
+    let plan_id = match current_plan_id(&headers).await {
+        Ok(plan_id) => plan_id,
+        Err(response) => return response,
+    };
+    let action = serde_json::from_value::<RevisionInput>(input)
+        .ok()
+        .and_then(|input| positive_id(&input.proposal_id).map(|id| (id, input.action)));
+    let Some((id, action)) = action else {
+        return (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(json!({"message": "Choose a revision and a valid action."})),
+        );
+    };
+    let result = match action {
+        RevisionAction::Accept => revision::decide(plan_id, id, Decision::Accept).await,
+        RevisionAction::Decline => revision::decide(plan_id, id, Decision::Decline).await,
+        RevisionAction::Retry => revision::retry(plan_id, id).await.map(|started| {
+            if started {
+                DecisionResult::Saved
+            } else {
+                DecisionResult::Conflict
+            }
+        }),
+    };
+    match result {
+        Ok(DecisionResult::Saved) => current_data(plan_id, StatusCode::OK).await,
+        Ok(DecisionResult::Missing | DecisionResult::Conflict) => current_data(plan_id, StatusCode::CONFLICT).await,
+        Err(_) => storage_error(),
+    }
+}
+
+fn positive_id(value: &str) -> Option<i64> {
+    value
+        .parse::<i64>()
+        .ok()
+        .filter(|id| *id > 0 && value.bytes().all(|byte| byte.is_ascii_digit()))
 }
 
 async fn current_data(plan_id: i64, status: StatusCode) -> PlanResponse {
@@ -169,10 +218,30 @@ async fn current_data(plan_id: i64, status: StatusCode) -> PlanResponse {
         if let Some(analysis) = workspace.analysis {
             data["analysis"] = json!(analysis);
         }
-        match learning_paths::load(plan_id).await {
-            Ok(Some(path)) => data["path"] = json!(path),
-            Ok(None) => {}
+        let path = match learning_paths::load(plan_id).await {
+            Ok(path) => path,
             Err(_) => return storage_error(),
+        };
+        if let Some(path) = path {
+            use learning_paths::revision;
+            data["path"] = json!(path);
+            match revision::load(plan_id).await {
+                Ok(Some(proposal)) => data["revision"] = json!(proposal),
+                Ok(None) => {}
+                Err(_) => return storage_error(),
+            }
+            let (Ok(history), Ok(completed)) = (
+                revision::history(plan_id).await,
+                revision::carried_completed(plan_id).await,
+            ) else {
+                return storage_error();
+            };
+            if !history.is_empty() {
+                data["pathHistory"] = json!(history);
+            }
+            if !completed.is_empty() {
+                data["carriedCompleted"] = json!(completed);
+            }
         }
         return (status, Json(data));
     }

@@ -63,6 +63,7 @@ export default function SavedLearningPath({ token, data, onUpdate }: SavedLearni
             {ready && (
                 <>
                     <p className="break-words font-medium">{path.goal}</p>
+                    {path.paceMinutes !== null && <p className="text-sm text-slate-700">Practice sessions of up to {path.paceMinutes} minutes</p>}
                     {stale && (
                         <p role="status" className="rounded-md bg-amber-50 p-3 text-amber-950">
                             This saved path uses an earlier gap analysis or profile and is read-only.

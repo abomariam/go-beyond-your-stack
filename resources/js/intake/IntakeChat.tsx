@@ -21,7 +21,7 @@ export default function IntakeChat({ token, data, manual, onUpdate, onManual }: 
     const turn = confirmed ? data.chat?.turn ?? 0 : data.intake?.turn;
     const status = confirmed ? data.chat?.status ?? 'idle' : data.intake?.status;
     const waiting = status !== undefined && (sending || status === 'working');
-    const serverWorking = status === 'working' || data.path?.status === 'working';
+    const serverWorking = status === 'working' || data.path?.status === 'working' || data.revision?.status === 'working';
     const shouldPoll = confirmed ? serverWorking || sending : serverWorking && !sending;
 
     useEffect(() => () => request.current?.abort(), []);
@@ -159,7 +159,7 @@ export default function IntakeChat({ token, data, manual, onUpdate, onManual }: 
                         className="block w-full rounded-md border border-slate-400 p-2" />
                     <button disabled={waiting || !answer.trim()} className="rounded-md bg-teal-800 px-4 py-2 font-medium text-white disabled:opacity-60">{confirmed ? 'Send message' : 'Send reply'}</button>
                     <p className="text-sm text-slate-600">{confirmed
-                        ? 'Ask about your goal, update your skills, or ask what you still need to learn.'
+                        ? 'Ask about your goal, update your skills, or change your exercises or pace.'
                         : 'You can ask to continue with what you’ve shared.'}</p>
                 </form>
             )}

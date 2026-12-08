@@ -4,4 +4,6 @@
 
 Opening the plan restores recorded outcomes and pending prerequisites. The [conversation](../intake/IntakeChat.tsx) checks pending generation via reads. The **Retry path generation** action submits a new attempt against the current analysis after a failure. A covered goal explains the empty path. A newer analysis or profile makes an outdated path read-only and preserves its counts and exercise statuses.
 
-See the [learning path walkthrough](../../../docs/06-learning-path.md#verify-in-isolation), [progress walkthrough](../../../docs/07-progress.md#verify-in-isolation), [D11](../../../.worklog/README.md#d11-generate-the-first-path-automatically-and-retain-saved-exercises), and [D13](../../../.worklog/README.md#d13-record-final-outcomes-only-on-the-current-path).
+[`RevisionPanel.tsx`](RevisionPanel.tsx) shows saved and proposed goals, pacing, exercises, and counts. The learner can accept or decline, and a stale preview offers a refresh against current progress. [`PathHistory.tsx`](PathHistory.tsx) displays earlier paths and retired completed work separately from active progress.
+
+See the [learning path walkthrough](../../../docs/06-learning-path.md#verify-in-isolation), [progress walkthrough](../../../docs/07-progress.md#verify-in-isolation), [revision walkthrough](../../../docs/08-plan-revisions.md#verify-in-isolation), and [D14](../../../.worklog/README.md#d14-preview-exercise-revisions-after-saving-updated-analysis).

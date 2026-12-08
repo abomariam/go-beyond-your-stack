@@ -184,3 +184,216 @@ async fn outdated_paths_keep_their_counts_but_reject_further_progress(app: Appli
     http.assert_nothing_sent();
     Ok(())
 }
+
+const REVISIONS: &str = "/api/plans/current/path/revision";
+const CHAT: &str = "/api/plans/current/chat";
+const RESPONSES: &str = "api.openai.com/v1/responses";
+
+fn openai_output(value: Value) -> client::FakeResponse {
+    client::response().json(json!({
+        "status": "completed",
+        "output": [{"type": "message", "content": [{"type": "output_text", "text": value.to_string()}]}]
+    }))
+}
+
+fn retained(key: &str, id: &str, minutes: i32, prerequisites: &[&str]) -> Value {
+    json!({
+        "key": key, "gapId": "catalog:75", "retainedTaskId": id, "action": "",
+        "finishCondition": "", "estimatedMinutes": minutes, "prerequisiteKeys": prerequisites
+    })
+}
+
+fn added(key: &str, action: &str, finish: &str, prerequisites: &[&str]) -> Value {
+    json!({
+        "key": key, "gapId": "catalog:75", "retainedTaskId": null, "action": action,
+        "finishCondition": finish, "estimatedMinutes": 15, "prerequisiteKeys": prerequisites
+    })
+}
+
+fn coach_revision() -> client::FakeResponse {
+    openai_output(
+        json!({"message": "I'll prepare a preview.", "revisePath": true, "changes": null, "requirements": null}),
+    )
+}
+
+async fn send(app: &Application, plan: &Fixture, turn: i32, message: &str) -> Value {
+    app.post(CHAT)
+        .header("Authorization", &plan.auth)
+        .json(json!({"action": "message", "turn": turn, "message": message}))
+        .await
+        .assert_ok()
+        .json()
+}
+
+async fn decide(app: &Application, plan: &Fixture, proposal: &Value, action: &str, status: u16) -> Value {
+    app.post(REVISIONS)
+        .header("Authorization", &plan.auth)
+        .json(json!({"proposalId": proposal, "action": action}))
+        .await
+        .assert_status(status)
+        .assert_header("cache-control", "no-store")
+        .json()
+}
+
+async fn set_b_estimate(plan: &Fixture) -> laravel::Result<()> {
+    let id = plan.ids[1].parse::<i64>().expect("exercise ID");
+    db::query!("UPDATE plan_learning_tasks SET estimated_minutes = 30 WHERE id = {id}")
+        .update()
+        .await?;
+    Ok(())
+}
+
+fn split_revision(plan: &Fixture) -> client::FakeResponse {
+    openai_output(json!({"paceMinutes": 15, "exercises": [
+        retained("C", &plan.ids[2], 15, &["B2"]),
+        added("B2", "Attach the book response to the route", "GET /books returns the expected payload.", &["B1"]),
+        added("B1", "Create a book route", "The route responds to a GET request.", &["A"]),
+        retained("A", &plan.ids[0], 15, &[])
+    ]}))
+}
+
+#[laravel::test(app = app::testing::with_openai_fixture)]
+async fn a_split_keeps_completed_work_and_reconnects_prerequisites(app: Application) -> laravel::Result<()> {
+    let plan = seed(&app, "Build a Python book API").await?;
+    set_b_estimate(&plan).await?;
+    let before = update(&app, &plan.auth, &plan.ids[0], "completed", 200).await;
+    let http = client::fake()
+        .with(
+            RESPONSES,
+            client::sequence().push(coach_revision()).push(split_revision(&plan)),
+        )
+        .prevent_stray_requests();
+    let proposed = send(&app, &plan, 0, "I have 15 minutes per session. Can you split B?").await;
+    assert_eq!(proposed["path"], before["path"]);
+    assert_eq!(proposed["revision"]["status"], "ready");
+    assert_eq!(proposed["revision"]["preview"]["paceMinutes"], 15);
+    assert_eq!(
+        proposed["revision"]["preview"]["progress"],
+        json!({"completed": 1, "alreadyKnown": 0, "remaining": 3})
+    );
+    let proposal_id = &proposed["revision"]["id"];
+    let accepted = decide(&app, &plan, proposal_id, "accept", 200).await;
+    assert_eq!(accepted["revision"]["status"], "accepted");
+    assert_eq!(accepted["path"]["revision"], 2);
+    assert_eq!(accepted["path"]["paceMinutes"], 15);
+    assert_eq!(
+        accepted["path"]["progress"],
+        proposed["revision"]["preview"]["progress"]
+    );
+    let path = &accepted["path"];
+    let tasks = path["tasks"].as_array().expect("four exercises");
+    assert_eq!(tasks.len(), 4);
+    assert_eq!(tasks[0]["id"], plan.ids[0]);
+    assert_eq!(tasks[0]["status"], "completed");
+    assert_ne!(tasks[1]["id"], plan.ids[1]);
+    assert_eq!(tasks[3]["id"], plan.ids[2]);
+    assert_eq!(tasks[3]["prerequisiteIds"], json!([tasks[2]["id"]]));
+    assert_eq!(path["nextTaskId"], tasks[1]["id"]);
+    assert_eq!(accepted["pathHistory"][0]["readOnly"], true);
+    assert_eq!(accepted["pathHistory"][0]["tasks"], before["path"]["tasks"]);
+    assert!(accepted.get("carriedCompleted").is_none());
+    assert_eq!(accepted, read(&app, &plan.auth).await);
+    assert_eq!(accepted, decide(&app, &plan, proposal_id, "accept", 200).await);
+    update(&app, &plan.auth, &plan.ids[1], "completed", 404).await;
+    http.assert_sent_count(2);
+    Ok(())
+}
+
+#[laravel::test(app = app::testing::with_openai_fixture)]
+async fn decline_preserves_the_path_and_stale_acceptance_requires_a_fresh_preview(
+    app: Application,
+) -> laravel::Result<()> {
+    let plan = seed(&app, "Build another Python API").await?;
+    set_b_estimate(&plan).await?;
+    let before = update(&app, &plan.auth, &plan.ids[0], "completed", 200).await;
+    let refreshed = openai_output(json!({"paceMinutes": 15, "exercises": [
+        retained("A", &plan.ids[0], 15, &[]),
+        retained("B", &plan.ids[1], 30, &["A"]),
+        retained("C", &plan.ids[2], 15, &["B"])
+    ]}));
+    let http = client::fake()
+        .with(
+            RESPONSES,
+            client::sequence()
+                .push(coach_revision())
+                .push(split_revision(&plan))
+                .push(coach_revision())
+                .push(split_revision(&plan))
+                .push(refreshed),
+        )
+        .prevent_stray_requests();
+
+    let first = send(&app, &plan, 0, "Split the second exercise for 15-minute sessions.").await;
+    let declined = decide(&app, &plan, &first["revision"]["id"], "decline", 200).await;
+    assert_eq!(declined["path"], before["path"]);
+    assert_eq!(declined["revision"]["status"], "declined");
+    assert_eq!(
+        declined["messages"].as_array().unwrap().last().unwrap()["body"],
+        "Revision declined. The saved exercises are still available."
+    );
+    assert!(declined.get("pathHistory").is_none());
+
+    let second = send(&app, &plan, 1, "Now prepare that same split.").await;
+    let done = update(&app, &plan.auth, &plan.ids[1], "completed", 200).await;
+    assert_eq!(done["revision"]["status"], "stale");
+    let rejected = decide(&app, &plan, &second["revision"]["id"], "accept", 409).await;
+    assert_eq!(rejected["path"], done["path"]);
+    let new_preview = decide(&app, &plan, &second["revision"]["id"], "retry", 200).await;
+    assert_eq!(new_preview["revision"]["status"], "ready");
+    assert_ne!(new_preview["revision"]["id"], second["revision"]["id"]);
+    let accepted = decide(&app, &plan, &new_preview["revision"]["id"], "accept", 200).await;
+    assert_eq!(accepted["path"]["tasks"][1]["id"], plan.ids[1]);
+    assert_eq!(accepted["path"]["tasks"][1]["status"], "completed");
+    assert_eq!(accepted["path"]["nextTaskId"], plan.ids[2]);
+    http.assert_sent_count(5);
+    Ok(())
+}
+
+#[laravel::test(app = app::testing::with_openai_fixture)]
+async fn a_goal_change_saves_analysis_immediately_and_lists_obsolete_completions_separately(
+    app: Application,
+) -> laravel::Result<()> {
+    let plan = seed(&app, "Build a Python API").await?;
+    update(&app, &plan.auth, &plan.ids[0], "completed", 200).await;
+    update(&app, &plan.auth, &plan.ids[1], "already_known", 200).await;
+    let alternate = "Build a Python CLI";
+    let change = openai_output(json!({
+        "message": "I updated your goal and am preparing a path preview.", "revisePath": true,
+        "changes": {"goal": alternate, "evidenceQuote": alternate, "experience": null, "skills": []},
+        "requirements": [{
+            "catalogId": 75, "skill": "Python", "targetLevel": "beginner", "transferSkills": null,
+            "experienceQuote": null, "rationale": "The CLI uses Python.",
+            "remainingOutcome": "Accept a file path and print its line count."
+        }]
+    }));
+    let exercises = openai_output(json!({"paceMinutes": null, "exercises": [
+        retained("transferable", &plan.ids[1], 15, &[]),
+        added("count", "Print a file's line count", "The CLI prints 3 for a three-line fixture.", &["transferable"])
+    ]}));
+    let http = client::fake()
+        .with(RESPONSES, client::sequence().push(change).push(exercises))
+        .prevent_stray_requests();
+    let proposed = send(&app, &plan, 0, alternate).await;
+    assert_eq!(proposed["profile"]["goal"], alternate);
+    assert_eq!(proposed["analysis"]["goal"], alternate);
+    assert_eq!(proposed["path"]["goal"], "Build a Python API");
+    assert_eq!(proposed["path"]["readOnly"], true);
+    assert_eq!(proposed["path"]["tasks"][0]["status"], "completed");
+    let saved = decide(&app, &plan, &proposed["revision"]["id"], "accept", 200).await;
+    assert_eq!(saved["path"]["goal"], alternate);
+    assert_eq!(
+        saved["path"]["progress"],
+        json!({"completed": 0, "alreadyKnown": 1, "remaining": 1})
+    );
+    assert_eq!(saved["path"]["tasks"][0]["id"], plan.ids[1]);
+    assert_eq!(
+        saved["carriedCompleted"],
+        json!([{
+            "id": plan.ids[0], "action": "Write a response", "finishCondition": "A focused test passes."
+        }])
+    );
+    assert_eq!(saved["pathHistory"][0]["tasks"][0]["status"], "completed");
+    assert_eq!(saved, read(&app, &plan.auth).await);
+    http.assert_sent_count(2);
+    Ok(())
+}

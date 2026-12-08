@@ -57,6 +57,12 @@ The [learning path service](../src/learning_paths/README.md) publishes the ready
 
 The [progress migration](migrations/2026_12_07_000005_add_learning_task_progress.rs) gives each existing and new task `remaining` status by default. The current path may record `completed` or `already_known` once per task. Both satisfy prerequisites. A profile or analysis change leaves the task rows and outcomes in place and makes the outdated path read-only. See [D13](../.worklog/README.md#d13-record-final-outcomes-only-on-the-current-path).
 
+## Path revisions
+
+The [revision migration](migrations/2026_12_08_000006_add_learning_path_revisions.rs) adds path and progress versions, a session limit, and retired task markers. `plan_path_proposals` stores the latest preview with the request, versions, and claim deadline. `plan_learning_history` stores an immutable snapshot for each replaced path. The active task position index covers only current exercises. Retired tasks preserve their outcomes, and history preserves their original prerequisite links.
+
+The [revision service](../src/learning_paths/revision/README.md) writes the archive, active tasks, prerequisites, and new revision atomically. An unchanged retained task keeps its ID and status. See [D14](../.worklog/README.md#d14-preview-exercise-revisions-after-saving-updated-analysis).
+
 ## Working rules
 
 - Extend an existing database with a new migration. Keep model fields and their migrations aligned, including nullability and unique constraints.

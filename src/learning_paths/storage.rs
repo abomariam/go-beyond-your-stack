@@ -1,6 +1,9 @@
 use std::collections::{HashMap, HashSet};
 
-use laravel::{Error, db};
+use laravel::{
+    Error,
+    db::{self, AnyTransaction},
+};
 use serde::{Deserialize, Serialize};
 
 use crate::{gaps::Analysis, openai::ResponseError, plans::lock_plan};
@@ -33,6 +36,8 @@ struct Claim {
 #[derive(db::FromRow)]
 struct PathRow {
     status: String,
+    revision: i32,
+    pace_minutes: Option<i32>,
     analysis_revision: i32,
     profile_version: i32,
     goal: String,
@@ -40,39 +45,41 @@ struct PathRow {
     tasks: String,
 }
 
-#[derive(Serialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct LearningPath {
-    status: String,
+    pub(super) status: String,
+    pub(super) revision: i32,
+    pub(super) pace_minutes: Option<i32>,
     analysis_revision: i32,
     profile_version: i32,
-    goal: String,
-    read_only: bool,
-    tasks: Vec<SavedTask>,
-    next_task_id: Option<String>,
+    pub(super) goal: String,
+    pub(super) read_only: bool,
+    pub(super) tasks: Vec<SavedTask>,
+    pub(super) next_task_id: Option<String>,
     progress: Progress,
 }
 
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct SavedTask {
-    id: String,
-    gap_id: String,
-    gap_skill: String,
-    action: String,
-    finish_condition: String,
-    estimated_minutes: i32,
-    prerequisite_ids: Vec<String>,
-    status: TaskStatus,
+pub(super) struct SavedTask {
+    pub(super) id: String,
+    pub(super) gap_id: String,
+    pub(super) gap_skill: String,
+    pub(super) action: String,
+    pub(super) finish_condition: String,
+    pub(super) estimated_minutes: i32,
+    pub(super) prerequisite_ids: Vec<String>,
+    pub(super) status: TaskStatus,
     #[serde(default)]
-    unmet_prerequisite_ids: Vec<String>,
+    pub(super) unmet_prerequisite_ids: Vec<String>,
 }
 
 pub(crate) async fn load(plan_id: i64) -> laravel::Result<Option<LearningPath>> {
     db::query!(
         "SELECT CASE WHEN p.status = 'working' AND p.claimed_until <= clock_timestamp()
                     THEN 'failed' ELSE p.status END AS status,
-                p.analysis_revision, p.profile_version, p.goal,
+                p.revision, p.pace_minutes, p.analysis_revision, p.profile_version, p.goal,
                 (p.analysis_revision <> a.revision OR p.profile_version <> profile.version) AS read_only,
                 COALESCE((SELECT json_agg(json_build_object(
                     'id', t.id::text, 'gapId', t.gap_id, 'gapSkill', t.gap_skill,
@@ -83,7 +90,7 @@ pub(crate) async fn load(plan_id: i64) -> laravel::Result<Option<LearningPath>> 
                        FROM plan_learning_prerequisites r
                        JOIN plan_learning_tasks parent ON parent.plan_id = r.plan_id AND parent.id = r.prerequisite_id
                        WHERE r.plan_id = t.plan_id AND r.task_id = t.id), '[]'::json)
-                ) ORDER BY t.position)::text FROM plan_learning_tasks t WHERE t.plan_id = p.plan_id), '[]') AS tasks
+                ) ORDER BY t.position)::text FROM plan_learning_tasks t WHERE t.plan_id = p.plan_id AND t.retired_in_revision IS NULL), '[]') AS tasks
          FROM plan_learning_paths p
          JOIN plan_gap_analyses a ON a.plan_id = p.plan_id
          JOIN plan_profiles profile ON profile.plan_id = p.plan_id
@@ -121,6 +128,8 @@ pub(crate) async fn load(plan_id: i64) -> laravel::Result<Option<LearningPath>> 
         }
         Ok(LearningPath {
             status: row.status,
+            revision: row.revision,
+            pace_minutes: row.pace_minutes,
             analysis_revision: row.analysis_revision,
             profile_version: row.profile_version,
             goal: row.goal,
@@ -197,7 +206,10 @@ async fn finish(plan_id: i64, claim: Claim, tasks: Option<Vec<Task>>) -> laravel
             "SELECT a.revision FROM plan_gap_analyses a
              JOIN plan_profiles p ON p.plan_id = a.plan_id AND p.version = a.profile_version
              WHERE a.plan_id = {plan_id} AND a.revision = {revision} AND a.profile_version = {profile_version}"
-        ).scalar::<i32>().await?.is_some();
+        )
+        .scalar::<i32>()
+        .await?
+        .is_some();
         let tasks = tasks.filter(|_| current);
         let status = if tasks.is_some() { "ready" } else { "failed" };
         let updated = db::query!(
@@ -206,32 +218,64 @@ async fn finish(plan_id: i64, claim: Claim, tasks: Option<Vec<Task>>) -> laravel
              WHERE plan_id = {plan_id} AND attempt = {attempt} AND status = 'working'
                  AND claimed_until > clock_timestamp()
              RETURNING attempt"
-        ).scalar::<i32>().await?.is_some();
+        )
+        .scalar::<i32>()
+        .await?
+        .is_some();
         let Some(tasks) = tasks.filter(|_| updated) else {
             return Ok(());
         };
-        let mut saved: HashMap<String, i64> = HashMap::new();
-        for (index, task) in tasks.into_iter().enumerate() {
-            let position = i32::try_from(index).map_err(|_| Error::msg("Too many learning tasks"))?;
-            let Task {key, gap_id, gap_skill, action, finish_condition, estimated_minutes, prerequisite_keys} = task;
-            let id = db::query!(
+        persist_tasks(tx, plan_id, tasks).await
+    })
+    .await
+}
+
+pub(super) async fn persist_tasks(tx: &mut AnyTransaction<'_>, plan_id: i64, tasks: Vec<Task>) -> laravel::Result<()> {
+    let mut saved: HashMap<String, i64> = HashMap::new();
+    for (index, task) in tasks.into_iter().enumerate() {
+        let position = i32::try_from(index).map_err(|_| Error::msg("Too many learning tasks"))?;
+        let Task {
+            key,
+            gap_id,
+            gap_skill,
+            action,
+            finish_condition,
+            estimated_minutes,
+            prerequisite_keys,
+            retained_task_id,
+        } = task;
+        let id = if let Some(retained) = retained_task_id {
+            let id = retained.parse::<i64>().map_err(|_| Error::msg("Invalid retained task ID"))?;
+            db::query!(
+                tx,
+                "UPDATE plan_learning_tasks
+                 SET position = {position}, gap_id = {gap_id}, gap_skill = {gap_skill},
+                     estimated_minutes = {estimated_minutes}, retired_in_revision = NULL
+                 WHERE plan_id = {plan_id} AND id = {id} AND retired_in_revision IS NOT NULL
+                 RETURNING id"
+            ).scalar::<i64>().await?
+        } else {
+            db::query!(
                 tx,
                 "INSERT INTO plan_learning_tasks
                    (plan_id, position, gap_id, gap_skill, action, finish_condition, estimated_minutes)
                  VALUES ({plan_id}, {position}, {gap_id}, {gap_skill}, {action}, {finish_condition}, {estimated_minutes})
                  RETURNING id"
-            ).insert_returning_id().await?.ok_or_else(|| Error::msg("Learning task insert returned no ID"))?;
-            for prerequisite_key in prerequisite_keys {
-                let &prerequisite = saved.get(&prerequisite_key)
-                    .ok_or_else(|| Error::msg("Learning task prerequisite was not saved"))?;
-                db::query!(
-                    tx,
-                    "INSERT INTO plan_learning_prerequisites (plan_id, task_id, prerequisite_id)
-                     VALUES ({plan_id}, {id}, {prerequisite})"
-                ).insert().await?;
-            }
-            saved.insert(key, id);
+            ).insert_returning_id().await?
+        }.ok_or_else(|| Error::msg("Learning task write returned no ID"))?;
+        for prerequisite_key in prerequisite_keys {
+            let &prerequisite = saved
+                .get(&prerequisite_key)
+                .ok_or_else(|| Error::msg("Learning task prerequisite was not saved"))?;
+            db::query!(
+                tx,
+                "INSERT INTO plan_learning_prerequisites (plan_id, task_id, prerequisite_id)
+                 VALUES ({plan_id}, {id}, {prerequisite})"
+            )
+            .insert()
+            .await?;
         }
-        Ok(())
-    }).await
+        saved.insert(key, id);
+    }
+    Ok(())
 }

@@ -1,4 +1,5 @@
 mod progress;
+pub(crate) mod revision;
 mod storage;
 
 use std::{
@@ -6,7 +7,7 @@ use std::{
     collections::{BinaryHeap, HashMap, HashSet},
 };
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::{
@@ -43,8 +44,12 @@ struct Exercise {
     finish_condition: String,
     estimated_minutes: i32,
     prerequisite_keys: Vec<String>,
+    #[serde(default)]
+    retained_task_id: Option<String>,
 }
 
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct Task {
     key: String,
     gap_id: String,
@@ -53,6 +58,7 @@ struct Task {
     finish_condition: String,
     estimated_minutes: i32,
     prerequisite_keys: Vec<String>,
+    retained_task_id: Option<String>,
 }
 
 async fn draft(goal: &str, gaps: &[PracticeGap<'_>]) -> Result<Vec<Task>, ResponseError> {
@@ -71,6 +77,15 @@ async fn draft(goal: &str, gaps: &[PracticeGap<'_>]) -> Result<Vec<Task>, Respon
             schema(),
         )
         .await?;
+    if proposal
+        .exercises
+        .iter()
+        .any(|exercise| exercise.retained_task_id.is_some())
+    {
+        return Err(ResponseError::InvalidReply(
+            "initial path refers to an existing exercise",
+        ));
+    }
     validate(proposal.exercises, gaps)
 }
 
@@ -111,6 +126,7 @@ fn validate(exercises: Vec<Exercise>, gaps: &[PracticeGap<'_>]) -> Result<Vec<Ta
             finish_condition: nonblank(exercise.finish_condition)?,
             estimated_minutes: exercise.estimated_minutes,
             prerequisite_keys,
+            retained_task_id: exercise.retained_task_id,
         });
     }
     if covered.len() != gaps.len() {

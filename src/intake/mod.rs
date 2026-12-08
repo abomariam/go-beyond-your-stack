@@ -27,7 +27,8 @@ providing missing information, also return a draft from what they shared and set
 to true. Preserve their goal faithfully, leave unshared experience null, and never invent work,
 duration, prior skills, or achievements. A level suggested for a named skill in this case uses
 source 'assumed' and should be conservative. Use source 'stated' for levels supported by the
-learner's wording. Set noPriorSkills true only when the learner explicitly says they have none.
+learner's wording. If a skill level would be assumed and the learner has not opted out, return
+a question for that level instead of a draft. Set noPriorSkills true only when the learner explicitly says they have none.
 If the learner opts out without describing any skills, use an empty list and noPriorSkills false.
 Preserve names for unfamiliar skills and goals, and include only relevant existing skills.
 Do not generate exercises or a learning path. Return either a question with a null draft or a
@@ -119,17 +120,23 @@ async fn ask(messages: &[PlanMessage]) -> Result<Reply, ResponseError> {
     let reply: ModelReply = OpenAiClient::configured()
         .structured(INSTRUCTIONS, &input, "learning_profile_intake", reply_schema())
         .await?;
-    match (reply.kind, reply.question, reply.draft) {
-        (ReplyKind::Question, Some(question), None) => Ok(Reply::Question(nonblank(question)?)),
-        (ReplyKind::Draft, None, Some(draft)) => Ok(Reply::Draft(draft.validate()?)),
-        _ => Err(ResponseError::InvalidReply(
-            "intake reply contains conflicting question and draft fields",
-        )),
+    reply.into_reply()
+}
+
+impl ModelReply {
+    fn into_reply(self) -> Result<Reply, ResponseError> {
+        match (self.kind, self.question, self.draft) {
+            (ReplyKind::Question, Some(question), None) => Ok(Reply::Question(nonblank(question)?)),
+            (ReplyKind::Draft, None, Some(draft)) => draft.into_reply(),
+            _ => Err(ResponseError::InvalidReply(
+                "intake reply contains conflicting question and draft fields",
+            )),
+        }
     }
 }
 
 impl ModelDraft {
-    fn validate(self) -> Result<IntakeDraft, ResponseError> {
+    fn into_reply(self) -> Result<Reply, ResponseError> {
         let goal = nonblank(self.goal)?;
         let experience = self.experience.map(nonblank).transpose()?;
         let prior_skills_unknown = self.skills.is_empty() && !self.no_prior_skills;
@@ -147,11 +154,6 @@ impl ModelDraft {
         let mut custom_names = HashSet::new();
         let mut skills = Vec::with_capacity(self.skills.len());
         for skill in self.skills {
-            if matches!(skill.source, LevelSource::Assumed) && !self.proceeds_with_unknowns {
-                return Err(ResponseError::InvalidReply(
-                    "intake draft suggests a skill level before the learner opted out",
-                ));
-            }
             let mut name = nonblank(skill.name)?;
             let catalog_id = skill_catalog::matching_name(&name, None).map(|entry| {
                 name.clone_from(&entry.name);
@@ -171,13 +173,21 @@ impl ModelDraft {
                 source: skill.source,
             });
         }
-        Ok(IntakeDraft {
+        if !self.proceeds_with_unknowns
+            && let Some(skill) = skills.iter().find(|skill| matches!(skill.source, LevelSource::Assumed))
+        {
+            return Ok(Reply::Question(format!(
+                "What is your current level with {} (beginner, intermediate, or advanced)?",
+                skill.name
+            )));
+        }
+        Ok(Reply::Draft(IntakeDraft {
             goal,
             experience,
             no_prior_skills: self.no_prior_skills,
             prior_skills_unknown,
             skills,
-        })
+        }))
     }
 }
 
@@ -222,4 +232,36 @@ fn reply_schema() -> Value {
             }
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ModelReply, Reply};
+
+    #[test]
+    fn a_valid_model_draft_with_unconfirmed_levels_asks_for_clarification() {
+        let response = r#"{
+            "kind": "draft",
+            "question": null,
+            "draft": {
+                "goal": "Build a FastAPI book API",
+                "experience": "Built web APIs for several years.",
+                "noPriorSkills": false,
+                "proceedsWithUnknowns": false,
+                "skills": [
+                    {"name": "Laravel", "level": "intermediate", "source": "assumed"},
+                    {"name": "REST API", "level": "intermediate", "source": "assumed"}
+                ]
+            }
+        }"#;
+        let model_reply: ModelReply = serde_json::from_str(response).expect("the provider JSON parses");
+        match model_reply.into_reply() {
+            Ok(Reply::Question(question)) => {
+                assert!(question.contains("Laravel"));
+                assert!(!question.contains("REST API"));
+            }
+            Ok(Reply::Draft(_)) => panic!("an assumed level requires clarification before drafting"),
+            Err(error) => panic!("expected clarification, got {error}"),
+        }
+    }
 }

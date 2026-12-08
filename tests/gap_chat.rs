@@ -131,6 +131,7 @@ async fn chat_reuses_the_profile_answers_questions_and_saves_a_validated_refresh
                 "skills": [{"name": "Python", "level": "advanced"}]
             }),
         ))
+        .push(client::failed_connection())
         .push(completion("Updated the old analysis.", json!([invalid]), Value::Null))
         .push(completion(
             "The analysis has been refreshed.",
@@ -188,6 +189,7 @@ async fn chat_reuses_the_profile_answers_questions_and_saves_a_validated_refresh
     assert_eq!(changed["path"]["nextTaskId"], Value::Null);
     assert_eq!(changed["analysis"]["revision"], 2);
     assert_eq!(changed["path"]["analysisRevision"], 1);
+    assert_eq!(changed["revision"]["status"], "failed");
 
     let request = "Rerun the analysis with my saved profile.";
     let failed = message(&app, &auth, 3, request).await;
@@ -216,7 +218,7 @@ async fn chat_reuses_the_profile_answers_questions_and_saves_a_validated_refresh
     let messages = recovered["messages"].as_array().unwrap();
     assert_eq!(messages.iter().filter(|entry| entry["body"] == request).count(), 1);
     assert_eq!(recovered, read(&app, &auth).await);
-    http.assert_sent_count(6);
+    http.assert_sent_count(7);
     Ok(())
 }
 

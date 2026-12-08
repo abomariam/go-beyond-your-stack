@@ -19,7 +19,7 @@ impl Outcome {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(super) enum TaskStatus {
     Remaining,
@@ -27,7 +27,7 @@ pub(super) enum TaskStatus {
     AlreadyKnown,
 }
 
-#[derive(Default, Serialize)]
+#[derive(Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Progress {
     remaining: usize,
@@ -75,7 +75,8 @@ pub(crate) async fn record_outcome(plan_id: i64, task_id: i64, outcome: Outcome)
              JOIN plan_learning_paths path ON path.plan_id = t.plan_id
              JOIN plan_gap_analyses a ON a.plan_id = t.plan_id
              JOIN plan_profiles p ON p.plan_id = t.plan_id
-             WHERE t.plan_id = {plan_id} AND t.id = {task_id} AND path.status = 'ready'"
+             WHERE t.plan_id = {plan_id} AND t.id = {task_id} AND t.retired_in_revision IS NULL
+               AND path.status = 'ready'"
         )
         .select_as::<Eligibility>()
         .await?
@@ -100,7 +101,7 @@ pub(crate) async fn record_outcome(plan_id: i64, task_id: i64, outcome: Outcome)
         let applied = db::query!(
             tx,
             "UPDATE plan_learning_tasks SET status = {status}
-             WHERE plan_id = {plan_id} AND id = {task_id} AND status = 'remaining'
+             WHERE plan_id = {plan_id} AND id = {task_id} AND status = 'remaining' AND retired_in_revision IS NULL
              RETURNING id"
         )
         .scalar::<i64>()
@@ -109,6 +110,12 @@ pub(crate) async fn record_outcome(plan_id: i64, task_id: i64, outcome: Outcome)
         if !applied {
             return Err(Error::msg("Progress write lost the current task"));
         }
+        db::query!(
+            tx,
+            "UPDATE plan_learning_paths SET progress_version = progress_version + 1 WHERE plan_id = {plan_id}"
+        )
+        .update()
+        .await?;
         Ok(OutcomeResult::Saved)
     })
     .await

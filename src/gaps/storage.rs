@@ -140,12 +140,17 @@ pub(crate) async fn submit(plan_id: i64, action: Action) -> laravel::Result<bool
     let mut messages = db::query!(
         "SELECT role, body FROM plan_messages
          WHERE plan_id = {plan_id} AND id >= {first_message_id}
+           AND id <= (SELECT max(id) FROM plan_messages WHERE plan_id = {plan_id} AND role = 'learner')
          ORDER BY id DESC LIMIT 24"
     )
     .select_as::<PlanMessage>()
     .await?;
     messages.reverse();
-    let reply = match ask(&profile, previous.as_ref().map(|saved| &saved.result), &messages).await {
+    let has_saved_path = db::query!("SELECT 1 FROM plan_learning_paths WHERE plan_id = {plan_id} AND status = 'ready'")
+        .scalar::<i32>()
+        .await?
+        .is_some();
+    let reply = match ask(&profile, previous.as_ref(), has_saved_path, &messages).await {
         Ok(reply) => Some(reply),
         Err(ResponseError::NotConfigured) => None,
         Err(error) => {
@@ -153,8 +158,14 @@ pub(crate) async fn submit(plan_id: i64, action: Action) -> laravel::Result<bool
             None
         }
     };
-    if finish(plan_id, claim.attempt, profile.version, reply).await? {
-        learning_paths::generate(plan_id, Trigger::Automatic).await?;
+    if let Some(followup) = finish(plan_id, claim.attempt, profile.version, reply).await? {
+        let generated = learning_paths::generate(plan_id, Trigger::Automatic).await?;
+        if !generated
+            && (followup.analysis_changed || followup.revise_path)
+            && let Some(message) = messages.last()
+        {
+            learning_paths::revision::propose(plan_id, &message.body, claim.attempt, followup.revise_path).await?;
+        }
     }
     Ok(true)
 }
@@ -233,7 +244,17 @@ async fn claim(plan_id: i64, action: Action) -> laravel::Result<Option<Claim>> {
     .await
 }
 
-async fn finish(plan_id: i64, attempt: i32, source_version: i32, reply: Option<Reply>) -> laravel::Result<bool> {
+struct FollowUp {
+    analysis_changed: bool,
+    revise_path: bool,
+}
+
+async fn finish(
+    plan_id: i64,
+    attempt: i32,
+    source_version: i32,
+    reply: Option<Reply>,
+) -> laravel::Result<Option<FollowUp>> {
     db::transaction(async |tx| {
         lock_plan(tx, plan_id).await?;
         let latest_version = db::query!(tx, "SELECT version FROM plan_profiles WHERE plan_id = {plan_id}")
@@ -248,27 +269,29 @@ async fn finish(plan_id: i64, attempt: i32, source_version: i32, reply: Option<R
              RETURNING attempt"
         ).scalar::<i32>().await?.is_some();
         let Some(reply) = reply.filter(|_| applied) else {
-            return Ok(false);
+            return Ok(None);
         };
         let mut version = source_version;
         if let Some((edit, prior_unknown)) = reply.edit {
             version = write_profile(tx, plan_id, Some(version), &edit, prior_unknown).await?
                 .ok_or_else(|| Error::msg("Profile changed during gap analysis"))?;
         }
+        let mut analysis_changed = false;
         if let Some(analysis) = reply.analysis {
             let json = serde_json::to_string(&analysis).map_err(|_| Error::msg("Gap analysis could not be encoded"))?;
-            db::query!(
+            analysis_changed = db::query!(
                 tx,
                 "INSERT INTO plan_gap_analyses AS current (plan_id, profile_version, result)
                  VALUES ({plan_id}, {version}, CAST({json} AS text)::jsonb)
                  ON CONFLICT (plan_id) DO UPDATE SET profile_version = EXCLUDED.profile_version,
                     result = EXCLUDED.result, revision = current.revision + 1
-                 WHERE current.profile_version <> EXCLUDED.profile_version OR current.result IS DISTINCT FROM EXCLUDED.result"
-            ).statement().await?;
+                 WHERE current.profile_version <> EXCLUDED.profile_version OR current.result IS DISTINCT FROM EXCLUDED.result
+                 RETURNING revision"
+            ).scalar::<i32>().await?.is_some();
         }
         let body = &reply.message;
         db::query!(tx, "INSERT INTO plan_messages (plan_id, role, body) VALUES ({plan_id}, 'assistant', {body})")
             .insert().await?;
-        Ok(true)
+        Ok(Some(FollowUp {analysis_changed, revise_path: reply.revise_path}))
     }).await
 }
