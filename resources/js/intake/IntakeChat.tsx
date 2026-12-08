@@ -9,7 +9,6 @@ interface IntakeChatProps {
     onManual: (manual: boolean) => void;
 }
 
-const linkClass = 'font-medium text-teal-800 underline disabled:opacity-60';
 
 export default function IntakeChat({ token, data, manual, onUpdate, onManual }: IntakeChatProps) {
     const [answer, setAnswer] = useState('');
@@ -123,54 +122,54 @@ export default function IntakeChat({ token, data, manual, onUpdate, onManual }: 
     }
 
     return (
-        <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-6" aria-labelledby="conversation">
-            <h2 id="conversation" className="text-xl font-semibold">Conversation</h2>
+        <section className="space-y-4 surface-panel" aria-labelledby="conversation">
+            <h2 id="conversation" className="section-title">Conversation</h2>
             <ol className="space-y-4" aria-live="polite">
                 {data.messages.map((message, index) => (
                     <li key={index}>
-                        <span className="text-sm font-semibold text-teal-800">
+                        <span className="text-sm font-semibold text-brand">
                             {message.role === 'learner' ? 'Learner' : 'Assistant'}
                         </span>
                         <p className="mt-1 whitespace-pre-wrap break-words">{message.body}</p>
                     </li>
                 ))}
             </ol>
-            {waiting && <p role="status" className="text-slate-700">Waiting for the assistant…</p>}
+            {waiting && <p role="status" className="text-muted">Waiting for the assistant…</p>}
             {status && error && (
                 <div className="space-y-2">
-                    <p role="alert" className="text-red-800">{error}</p>
-                    <button type="button" className={linkClass} disabled={sending} onClick={() => void checkConversation()}>Check conversation</button>
+                    <p role="alert" className="text-danger">{error}</p>
+                    <button type="button" className="text-link" disabled={sending} onClick={() => void checkConversation()}>Check conversation</button>
                 </div>
             )}
             {status === 'failed' && turn !== undefined && !sending && (
                 <div className="space-y-2">
-                    <p role="alert" className="text-red-800">The assistant couldn’t respond. Your message is saved, and you can retry it.</p>
+                    <p role="alert" className="text-danger">The assistant couldn’t respond. Your message is saved, and you can retry it.</p>
                     {data.path?.status === 'ready' && !data.path.readOnly && (
-                        <p className="text-sm text-slate-700">You can still work through your saved exercises.</p>
+                        <p className="text-sm text-muted">You can still work through your saved exercises.</p>
                     )}
-                    <button type="button" className={linkClass} onClick={() => void send({ action: 'retry', turn })}>Retry assistant</button>
+                    <button type="button" className="text-link" onClick={() => void send({ action: 'retry', turn })}>Retry assistant</button>
                 </div>
             )}
             {status === 'ready' && turn !== undefined && !waiting && !error && (
-                <button type="button" className={linkClass} onClick={() => void send({ action: 'start', turn })}>Start assistant</button>
+                <button type="button" className="text-link" onClick={() => void send({ action: 'start', turn })}>Start assistant</button>
             )}
             {(status === 'question' || confirmed) && (
                 <form className="space-y-2" onSubmit={sendMessage}>
                     <label htmlFor="chat-reply" className="block font-medium">{confirmed ? 'Message the assistant' : 'Reply to the assistant'}</label>
                     <textarea id="chat-reply" rows={3} value={answer} readOnly={waiting}
                         onChange={event => setAnswer(event.target.value)}
-                        className="block w-full rounded-md border border-slate-400 p-2" />
-                    <button disabled={waiting || !answer.trim()} className="rounded-md bg-teal-800 px-4 py-2 font-medium text-white disabled:opacity-60">{confirmed ? 'Send message' : 'Send reply'}</button>
-                    <p className="text-sm text-slate-600">{confirmed
+                        className="form-control" />
+                    <button disabled={waiting || !answer.trim()} className="button-primary">{confirmed ? 'Send message' : 'Send reply'}</button>
+                    <p className="text-sm text-muted">{confirmed
                         ? 'Ask about your goal, update your skills, or change your exercises or pace.'
                         : 'You can ask to continue with what you’ve shared.'}</p>
                 </form>
             )}
             {!confirmed && status && status !== 'draft' && !manual && (
-                <button type="button" className={linkClass} onClick={() => onManual(true)}>Enter profile manually</button>
+                <button type="button" className="text-link" onClick={() => onManual(true)}>Enter profile manually</button>
             )}
             {status === 'draft' && manual && (
-                <button type="button" className={linkClass} onClick={() => onManual(false)}>Replace manual draft with assistant draft</button>
+                <button type="button" className="text-link" onClick={() => onManual(false)}>Replace manual draft with assistant draft</button>
             )}
         </section>
     );

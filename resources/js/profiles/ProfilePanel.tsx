@@ -145,11 +145,11 @@ export default function ProfilePanel({ token, initialGoal, initialProfile, assis
     }
 
     return (
-        <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-6" aria-labelledby="profile-heading">
-            <h2 id="profile-heading" ref={heading} tabIndex={-1} className="text-xl font-semibold">Skill profile</h2>
+        <section className="space-y-4 surface-panel" aria-labelledby="profile-heading">
+            <h2 id="profile-heading" ref={heading} tabIndex={-1} className="section-title">Skill profile</h2>
             <p role="status" className="sr-only">{announcement}</p>
             {failure && (
-                <div ref={errorSummary} tabIndex={-1} role="alert" className="space-y-2 rounded-md bg-red-50 p-3 text-red-900">
+                <div ref={errorSummary} tabIndex={-1} role="alert" className="space-y-2 rounded-md bg-danger-soft p-3 text-danger">
                     {failure.kind === 'validation' && (failure.fields.expectedVersion ?? 'Review the highlighted fields.')}
                     {failure.kind === 'save' && 'Couldn’t save your profile. Try again.'}
                     {conflicted && (
@@ -193,11 +193,11 @@ export default function ProfilePanel({ token, initialGoal, initialProfile, assis
                             <dt className="font-medium">Skills</dt>
                             <dd>
                                 {profile.priorSkillsUnknown ? 'Prior skills unknown' : profile.noPriorSkills ? 'No prior skills' : (
-                                    <ul className="divide-y divide-slate-100">
+                                    <ul className="divide-y divide-line">
                                         {profile.skills.map(skill => (
                                             <li key={skill.catalogId ?? skill.name} className="flex flex-wrap items-baseline justify-between gap-x-4 py-2">
                                                 <span className="min-w-0 break-words">{skill.name}</span>
-                                                <span className="text-sm text-slate-600">{skillLevels[skill.level]}</span>
+                                                <span className="text-sm text-muted">{skillLevels[skill.level]}</span>
                                             </li>
                                         ))}
                                     </ul>
@@ -205,7 +205,7 @@ export default function ProfilePanel({ token, initialGoal, initialProfile, assis
                             </dd>
                         </div>
                     </dl>
-                    <button type="button" className="font-medium text-teal-800 underline" onClick={() => {
+                    <button type="button" className="text-link" onClick={() => {
                         setDraft(makeDraft(initialGoal, profile));
                         setAnnouncement('');
                         heading.current?.focus();

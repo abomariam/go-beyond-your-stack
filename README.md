@@ -62,7 +62,7 @@ cp .env.example .env
 
 Fill in `POSTGRES_PASSWORD` with a hex password, which you can generate with `openssl rand -hex 24`. Set `APP_KEY` to `base64:` followed by the output of `openssl rand -base64 32`. If you already have a PostgreSQL volume from the earlier setup, reuse its existing password. The earlier app container kept its password and key at `/run/dev-config/postgres-password` and `/run/dev-config/app-key`.
 
-For chat intake, set `OPENAI_API_KEY` in the local `.env`. The app uses `OPENAI_MODEL=gpt-6.2-sol` by default. If you add the key to a running setup, apply it with `docker compose up -d app`. The sample and manual profile entry also work without a provider key.
+For chat intake, set `OPENAI_API_KEY` in the local `.env`. The app uses `OPENAI_MODEL=gpt-6.2-sol` by default. If you add the key to a running setup, apply it with `docker compose up -d app`. Manual profile entry also works without a provider key.
 
 For local debugging with synthetic messages, set `OPENAI_LOG_RAW_RESPONSE=true` in `.env` and recreate the app with `docker compose up -d --no-build --no-deps app`. Use `docker compose logs -f app` to see the provider response body and the separate validation reason. The response body can contain learning details from the conversation. Set the flag back to false and recreate the app when finished. The flag only takes effect with `APP_ENV=local`.
 
@@ -73,9 +73,9 @@ docker compose run --build --rm app laravel migrate
 docker compose up
 ```
 
-Open the [sample workspace](http://127.0.0.1:8000) and choose **Try the FastAPI book API goal**. Follow **Why this path?** to see how the sample learner's REST experience transfers. Mark exercise A **Already know this**, then mark B and C **Done** as they unlock. **Reset sample** clears practice progress and keeps the conversation open. Reloading returns to goal selection. The [setup page](http://127.0.0.1:8000/setup) checks whether Laravel can query the migrated database and lets you retry.
+Open the [homepage](http://127.0.0.1:8000) to start a new plan or reopen any goal you created or opened in this browser. Saved goals show when the plan was created, how many tasks you’ve addressed, the estimated practice time left, and what’s next. To add a plan from another browser or from before goal history was introduced, open its saved link. The [setup page](http://127.0.0.1:8000/setup) checks the database connection.
 
-To save your own conversation, choose **New plan** at the top of the workspace. Enter a goal such as “Learn FastAPI” and select **Start plan**. Answer the intake question or ask the assistant to proceed with what you shared. Review and confirm the profile draft, or choose **Enter profile manually**. Then ask in chat what you still need to learn. The result appears under **Why this path?**. Chat can explain the result, apply a correction such as “My Python level is advanced,” and automatically evaluate again. **Retry assistant** uses the saved message when a reply fails.
+Choose **New plan** to start a conversation. Enter a goal such as “Learn FastAPI” and select **Start plan**. Answer the intake question or ask the assistant to proceed with what you shared. Review and confirm the profile draft, or choose **Enter profile manually**. Then ask in chat what you still need to learn. The result appears under **Why this path?**. Chat can explain the result, apply a correction such as “My Python level is advanced,” and automatically evaluate again. **Retry assistant** uses the saved message when a reply fails.
 
 The first saved gap analysis automatically generates a learning path. Each exercise shows what to do, how to tell when it’s finished, the time estimate, and any prerequisites. Use **Done** or **Already know this** on an available exercise. Either final outcome unlocks dependent work, and the plan link restores the counts and next exercise. A failed generation leaves the profile and analysis available and offers **Retry path generation**. A newer profile or analysis makes an outdated path read-only and preserves its recorded outcomes.
 

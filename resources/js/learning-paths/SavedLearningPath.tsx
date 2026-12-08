@@ -56,26 +56,26 @@ export default function SavedLearningPath({ token, data, onUpdate }: SavedLearni
     const titles = new Map(path?.tasks.map(task => [task.id, task.action]));
 
     return (
-        <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-6" aria-labelledby="path">
-            <h2 id="path" className="text-xl font-semibold">Learning path</h2>
-            {working && <p role="status" className="text-slate-700">Generating your exercises…</p>}
-            {error && <p role="alert" className="text-red-800">{error}</p>}
+        <section className="space-y-4 surface-panel" aria-labelledby="path">
+            <h2 id="path" className="section-title">Learning path</h2>
+            {working && <p role="status" className="text-muted">Generating your exercises…</p>}
+            {error && <p role="alert" className="text-danger">{error}</p>}
             {ready && (
                 <>
                     <p className="break-words font-medium">{path.goal}</p>
-                    {path.paceMinutes !== null && <p className="text-sm text-slate-700">Practice sessions of up to {path.paceMinutes} minutes</p>}
+                    {path.paceMinutes !== null && <p className="text-sm text-muted">Practice sessions of up to {path.paceMinutes} minutes</p>}
                     {stale && (
-                        <p role="status" className="rounded-md bg-amber-50 p-3 text-amber-950">
+                        <p role="status" className="rounded-md bg-caution-soft p-3 text-caution">
                             This saved path uses an earlier gap analysis or profile and is read-only.
                         </p>
                     )}
                     {path.tasks.length === 0 && (
-                        <p className="text-slate-700">Your profile met every requirement in this analysis, so no exercises are needed.</p>
+                        <p className="text-muted">Your profile met every requirement in this analysis, so no exercises are needed.</p>
                     )}
                     {path.tasks.length > 0 && (
                         <>
-                            <div role="status" aria-atomic="true" className="space-y-1 text-sm text-slate-700">
-                                {path.progress.remaining === 0 && <p className="font-semibold text-teal-800">Path finished</p>}
+                            <div role="status" aria-atomic="true" className="space-y-1 text-sm text-muted">
+                                {path.progress.remaining === 0 && <p className="font-semibold text-brand">Path finished</p>}
                                 <p>{path.progress.completed} completed, {path.progress.alreadyKnown} already known, {path.progress.remaining} remaining</p>
                             </div>
                             <ol className="space-y-4">
@@ -87,34 +87,34 @@ export default function SavedLearningPath({ token, data, onUpdate }: SavedLearni
                                     const available = remaining && !blocked && !stale;
                                     const saving = pending?.kind === 'record' && pending.taskId === task.id;
                                     return (
-                                        <li key={task.id} className={`space-y-2 rounded-lg border p-4 ${next ? 'border-teal-600 bg-teal-50' : 'border-slate-200'}`}>
+                                        <li key={task.id} className={`space-y-2 rounded-lg border p-4 ${next ? 'border-brand-line bg-brand-soft' : 'border-line'}`}>
                                             <div className="flex flex-wrap items-baseline justify-between gap-2">
                                                 <h3 className="break-words text-lg font-semibold">{task.action}</h3>
-                                                <span className="text-sm text-slate-700">{task.estimatedMinutes} min</span>
+                                                <span className="text-sm text-muted">{task.estimatedMinutes} min</span>
                                             </div>
-                                            <p className="break-words text-sm text-slate-700"><strong>Finish when</strong> · {task.finishCondition}</p>
-                                            <p className="text-sm text-slate-700"><strong>Skill to practice</strong> · {task.gapSkill}</p>
+                                            <p className="break-words text-sm text-muted"><strong>Finish when</strong> · {task.finishCondition}</p>
+                                            <p className="text-sm text-muted"><strong>Skill to practice</strong> · {task.gapSkill}</p>
                                             {task.prerequisiteIds.length > 0 && (
-                                                <p className="break-words text-sm text-slate-700">
+                                                <p className="break-words text-sm text-muted">
                                                     <strong>{blocked ? 'Requires' : 'Prerequisites met'}</strong> · {(blocked ? task.unmetPrerequisiteIds : task.prerequisiteIds).map(id => titles.get(id)).join(', ')}
                                                 </p>
                                             )}
-                                            <p className="text-sm font-semibold text-teal-800">
+                                            <p className="text-sm font-semibold text-brand">
                                                 {remaining ? (next ? 'Next' : available ? 'Available' : blocked ? 'Blocked' : 'Remaining') : outcomeLabels[status]}
                                             </p>
                                             {available && (
                                                 <div className="flex flex-wrap items-center gap-2">
                                                     <button type="button" disabled={pending !== null}
                                                         onClick={() => void submit({kind: 'record', taskId: task.id, outcome: 'completed'})}
-                                                        className="rounded-md bg-teal-800 px-4 py-2 font-medium text-white disabled:opacity-60">
+                                                        className="button-primary">
                                                         Done
                                                     </button>
                                                     <button type="button" disabled={pending !== null}
                                                         onClick={() => void submit({kind: 'record', taskId: task.id, outcome: 'already_known'})}
-                                                        className="rounded-md border border-teal-800 px-4 py-2 font-medium text-teal-800 disabled:opacity-60">
+                                                        className="button-secondary">
                                                         Already know this
                                                     </button>
-                                                    {saving && <span role="status" className="text-sm text-slate-700">Saving…</span>}
+                                                    {saving && <span role="status" className="text-sm text-muted">Saving…</span>}
                                                 </div>
                                             )}
                                         </li>
@@ -127,12 +127,12 @@ export default function SavedLearningPath({ token, data, onUpdate }: SavedLearni
             )}
             {!ready && !working && (
                 <>
-                    {path?.status === 'failed' && <p role="alert" className="text-red-800">Couldn’t generate exercises. Your profile and gap analysis are saved.</p>}
+                    {path?.status === 'failed' && <p role="alert" className="text-danger">Couldn’t generate exercises. Your profile and gap analysis are saved.</p>}
                     {!hasCurrentAnalysis
-                        ? <p className="text-slate-700">Your learning path hasn’t been generated yet. A current gap analysis is needed first.</p>
+                        ? <p className="text-muted">Your learning path hasn’t been generated yet. A current gap analysis is needed first.</p>
                         : !path && covered
-                          ? <p className="text-slate-700">Your profile meets every requirement, so no exercises are needed.</p>
-                          : <button type="button" onClick={() => void submit({kind: 'generate'})} className="rounded-md bg-teal-800 px-4 py-2 font-medium text-white">
+                          ? <p className="text-muted">Your profile meets every requirement, so no exercises are needed.</p>
+                          : <button type="button" onClick={() => void submit({kind: 'generate'})} className="button-primary">
                                 {path?.status === 'failed' || error ? 'Retry path generation' : 'Generate exercises'}
                             </button>}
                 </>

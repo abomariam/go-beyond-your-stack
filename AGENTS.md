@@ -22,6 +22,8 @@ Prioritize the five core capabilities before extensions. Keep `README.md` curren
 
 ## Maintain module contracts
 
+- When replacing or removing a feature, delete its superseded code, components, routes, API handlers, fixtures, tests, and documentation. Keep shared code that still serves an active feature. Do not add compatibility shims, migration paths, or legacy fallbacks unless explicitly requested.
+
 Read the relevant module README before changing code. For a change that crosses module boundaries, read each affected contract.
 
 | Module | Contract |

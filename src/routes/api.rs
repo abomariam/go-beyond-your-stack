@@ -18,6 +18,7 @@ pub fn routes(route: &mut Router) {
     route.middleware(no_store).group(|route| {
         route.post("/plans", plans::store);
         route.get("/plans/current", plans::current);
+        route.get("/plans/current/summary", plans::summary);
         route.post("/plans/current/intake", plans::submit_intake);
         // Coaching can call the provider again to generate a path or revision.
         route

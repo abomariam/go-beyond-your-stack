@@ -12,6 +12,32 @@ pub struct PlanMessage {
     pub body: String,
 }
 
+#[derive(db::FromRow, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct GoalDetails {
+    title: String,
+    created_at: i64,
+    has_profile: bool,
+}
+
+pub(crate) async fn load_goal_details(plan_id: i64) -> laravel::Result<GoalDetails> {
+    db::query!(
+        "SELECT COALESCE(profile.goal, (
+                    SELECT body FROM plan_messages WHERE plan_id = p.id ORDER BY id LIMIT 1
+                )) AS title,
+                CAST(EXTRACT(EPOCH FROM p.created_at) * 1000 AS BIGINT) AS created_at,
+                profile.plan_id IS NOT NULL AS has_profile
+         FROM plans p
+         LEFT JOIN plan_profiles profile ON profile.plan_id = p.id
+         WHERE p.id = {plan_id}"
+    )
+    .select_as::<GoalDetails>()
+    .await?
+    .into_iter()
+    .next()
+    .ok_or_else(|| Error::msg("Plan no longer exists"))
+}
+
 fn token_digest(token: &str) -> String {
     hex::encode(Sha256::digest(token.as_bytes()))
 }

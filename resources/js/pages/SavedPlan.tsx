@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import AppHeader from '../AppHeader';
 import GapSummary from '../gaps/GapSummary';
+import { rememberGoal } from '../goalHistory';
 import IntakeChat from '../intake/IntakeChat';
 import { fetchCurrentPlan, type SavedPlanData } from '../intake/api';
 import SavedLearningPath from '../learning-paths/SavedLearningPath';
@@ -21,19 +23,24 @@ function readToken() {
     return window.location.hash.slice(1);
 }
 
+function planLink(token: string) {
+    return '/plans/view#' + token;
+}
+
 export default function SavedPlan({ skillCatalog }: { skillCatalog: CatalogSkill[] }) {
     const token = useSyncExternalStore(subscribeToFragment, readToken, () => null);
     return (
-        <main className="min-h-screen bg-slate-50 px-5 py-12 text-slate-900">
-            <div className="mx-auto max-w-2xl space-y-6">
-                <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-6">
-                    <h1 className="text-4xl font-semibold tracking-tight">Saved plan</h1>
-                    <a href="/plans/new" className="font-medium text-teal-800 underline">New plan</a>
+        <>
+            <AppHeader />
+            <main className="app-page space-y-6">
+                <header className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-6">
+                    <h1 className="page-title">Saved plan</h1>
+                    <a href="/plans/new" className="button-secondary">New plan</a>
                 </header>
                 {token === null ? <p role="status">Loading conversation…</p> :
                     <Conversation key={token} token={token} skillCatalog={skillCatalog} />}
-            </div>
-        </main>
+            </main>
+        </>
     );
 }
 
@@ -43,6 +50,16 @@ function Conversation({ token, skillCatalog }: { token: string; skillCatalog: Ca
     const [copied, setCopied] = useState(false);
     const [manualLink, setManualLink] = useState('');
     const [manual, setManual] = useState(false);
+    const openingGoal = transcript.status === 'ready'
+        ? transcript.messages.find(message => message.role === 'learner')?.body ?? ''
+        : '';
+    const profile = transcript.status === 'ready' ? transcript.profile : null;
+    const goal = profile?.goal ?? openingGoal;
+    const profileVersion = profile?.version ?? 0;
+
+    useEffect(() => {
+        rememberGoal(planLink(token), goal, profileVersion);
+    }, [token, goal, profileVersion]);
 
     const updatePlan = useCallback((data: SavedPlanData) => {
         setTranscript(current => {
@@ -115,8 +132,7 @@ function Conversation({ token, skillCatalog }: { token: string; skillCatalog: Ca
     }
 
     async function copyLink() {
-        const link = new URL('/plans/view', window.location.origin);
-        link.hash = token;
+        const link = new URL(planLink(token), window.location.origin);
         try {
             await navigator.clipboard.writeText(link.href);
             setManualLink('');
@@ -127,12 +143,12 @@ function Conversation({ token, skillCatalog }: { token: string; skillCatalog: Ca
         }
     }
 
-    if (transcript.status === 'missing') return <h2 className="text-xl font-semibold">Plan not found</h2>;
+    if (transcript.status === 'missing') return <h2 className="section-title">Plan not found</h2>;
     if (transcript.status === 'failed') {
         return (
             <div className="space-y-3">
                 <p role="alert">Couldn’t load this conversation.</p>
-                <button type="button" className="font-medium text-teal-800 underline" onClick={() => {
+                <button type="button" className="text-link" onClick={() => {
                     setTranscript({ status: 'loading' });
                     setAttempt(previous => previous + 1);
                 }}>Retry</button>
@@ -148,16 +164,16 @@ function Conversation({ token, skillCatalog }: { token: string; skillCatalog: Ca
             {(!transcript.intake || manual || assistantDraft) && (
                 <ProfilePanel key={manual ? 'manual' : 'chat'} token={token} catalog={skillCatalog}
                     initialProfile={transcript.profile} assistantDraft={assistantDraft}
-                    initialGoal={transcript.messages.find(message => message.role === 'learner')?.body ?? ''}
+                    initialGoal={openingGoal}
                     loadLatestProfile={loadLatestProfile} onSaved={profileSaved} />
             )}
             {transcript.profile && <GapSummary analysis={transcript.analysis} profileVersion={transcript.profile.version} />}
             <RevisionPanel token={token} revision={transcript.revision} onUpdate={updatePlan} />
             <SavedLearningPath token={token} data={transcript} onUpdate={updatePlan} />
             <PathHistory history={transcript.pathHistory} completed={transcript.carriedCompleted} />
-            <section className="space-y-3 border-t border-slate-200 pt-5" aria-label="Plan link">
-                <p className="text-sm text-slate-700">Keep this link to return to your plan. Anyone with it can read the conversation and edit the profile.</p>
-                <button type="button" onClick={copyLink} className="rounded-md bg-teal-800 px-4 py-2 font-medium text-white">
+            <section className="space-y-3 border-t border-line pt-5" aria-label="Plan link">
+                <p className="text-sm text-muted">Keep this link to return to your plan. Anyone with it can read the conversation and edit the profile.</p>
+                <button type="button" onClick={copyLink} className="button-primary">
                     Copy plan link
                 </button>
                 <p role="status">{copied ? 'Plan link copied.' : ''}</p>
@@ -165,7 +181,7 @@ function Conversation({ token, skillCatalog }: { token: string; skillCatalog: Ca
                     <label className="block text-sm font-medium">
                         Select and copy your plan link
                         <input readOnly value={manualLink} onFocus={event => event.target.select()}
-                            className="mt-2 block w-full rounded-md border border-slate-400 p-2" />
+                            className="mt-2 form-control" />
                     </label>
                 )}
             </section>

@@ -5,3 +5,153 @@
 @source not '../../src';
 @source not '../../storage';
 @source not '../../target';
+
+@theme {
+    --font-sans: "Aptos", "Segoe UI", system-ui, sans-serif;
+    --font-display: Georgia, "Times New Roman", serif;
+
+    --color-canvas: #f7f5f1;
+    --color-surface: #fffdfa;
+    --color-ink: #251e36;
+    --color-muted: #645e70;
+    --color-line: #e5dfe8;
+    --color-field: #92899f;
+    --color-brand: #563a91;
+    --color-brand-hover: #40266e;
+    --color-brand-line: #b9a7da;
+    --color-brand-soft: #f0eafb;
+    --color-on-brand: #ffffff;
+    --color-hero: #251a40;
+    --color-hero-glow: #62498b;
+    --color-hero-muted: #e1d7f0;
+    --color-highlight: #ddf4b5;
+    --color-success: #315820;
+    --color-success-soft: #e9f4dc;
+    --color-caution: #754709;
+    --color-caution-soft: #fbefd2;
+    --color-danger: #9d2d47;
+    --color-danger-soft: #fbeaf0;
+
+    --radius-panel: 1.25rem;
+    --radius-control: .75rem;
+    --shadow-panel: 0 2px 3px #251e3606, 0 8px 24px #251e3606;
+}
+
+@layer base {
+    body {
+        @apply bg-canvas font-sans text-ink;
+    }
+
+    h1, h2, h3 {
+        @apply text-balance;
+    }
+
+    button:not(:disabled), summary {
+        cursor: pointer;
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--color-brand);
+        outline-offset: 3px;
+    }
+}
+
+@layer components {
+    .app-header {
+        @apply border-b border-line bg-surface;
+    }
+
+    .app-frame {
+        @apply mx-auto w-full max-w-6xl px-5 sm:px-8;
+    }
+
+    .app-page {
+        @apply mx-auto w-full max-w-3xl px-5 py-10 sm:px-8 sm:py-14;
+    }
+
+    .page-title {
+        @apply font-display text-4xl font-normal tracking-tight sm:text-5xl;
+    }
+
+    .section-title {
+        @apply font-display text-2xl font-normal tracking-tight;
+    }
+
+    .surface-panel {
+        @apply rounded-panel border border-line bg-surface p-5 shadow-panel sm:p-6;
+    }
+
+    .button-primary, .button-secondary, .button-highlight {
+        @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-control border px-4 py-2.5 text-sm leading-5 font-semibold transition-colors motion-reduce:transition-none disabled:opacity-60;
+    }
+
+    .button-primary {
+        @apply border-transparent bg-brand text-on-brand hover:bg-brand-hover;
+    }
+
+    .button-secondary {
+        @apply border-line bg-surface text-brand hover:border-brand-line hover:bg-brand-soft;
+    }
+
+    .button-highlight {
+        @apply border-transparent bg-highlight text-hero hover:bg-success-soft;
+    }
+
+    .button-highlight:focus-visible {
+        outline-color: var(--color-highlight);
+    }
+
+    .text-link {
+        @apply font-semibold text-brand underline decoration-brand-line underline-offset-4 hover:decoration-brand disabled:opacity-60;
+    }
+
+    .form-control {
+        @apply block w-full rounded-control border border-field bg-surface px-3 py-2.5 text-ink;
+    }
+
+    .status-pill {
+        @apply inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs leading-4 font-semibold;
+    }
+
+    .status-pill::before {
+        @apply size-1.5 shrink-0 rounded-full bg-current content-[''];
+    }
+
+    .dashboard-hero {
+        @apply relative isolate overflow-hidden rounded-panel bg-hero px-6 py-9 text-on-brand shadow-panel sm:px-10 sm:py-12;
+        background-image: radial-gradient(ellipse at 85% 0%, var(--color-hero-glow) 0, transparent 65%);
+    }
+
+    .dashboard-hero::after {
+        content: "";
+        position: absolute;
+        z-index: -1;
+        right: -2.5rem;
+        top: -9rem;
+        width: 25rem;
+        aspect-ratio: 1;
+        border: 1px solid #ffffff32;
+        border-radius: 50%;
+        box-shadow: inset 0 0 0 2.75rem #ffffff0b, inset 0 0 0 5.5rem #ffffff11;
+        pointer-events: none;
+    }
+
+    .goal-progress {
+        @apply block h-2 w-full overflow-hidden rounded-full border-0 bg-brand-soft text-brand;
+        appearance: none;
+    }
+
+    .goal-progress::-webkit-progress-bar {
+        background: var(--color-brand-soft);
+    }
+
+    .goal-progress::-webkit-progress-value {
+        background: currentColor;
+        border-radius: 9999px;
+    }
+
+    .goal-progress::-moz-progress-bar {
+        background: currentColor;
+        border-radius: 9999px;
+    }
+}

@@ -4,7 +4,7 @@
 
 A developer describes their current skills and a goal in chat, checks what the app understood, and gets an ordered set of exercises they can work through. The goal can be a role, project, or new stack. The learner can return through the plan's link, record progress, or ask for a different path as their needs change.
 
-The workspace at `/` shows a scripted conversation, confirmed sample profile, gap analysis, and three exercises with local progress and reset. **New plan** starts live chat intake with an editable profile draft and a manual entry option. After confirmation, chat can update gap analysis, generate an exercise path, and propose revisions to a saved path. The plan link restores the conversation, profile, analysis, exercises, outcomes, and revision history. The [project README](../README.md) covers the hackathon brief and local setup.
+The workspace at `/` lists goals created or opened in the current browser and links to each saved plan. **New plan** starts live chat intake with an editable profile draft and a manual entry option. After confirmation, chat can update gap analysis, generate an exercise path, and propose revisions to a saved path. The plan link restores the conversation, profile, analysis, exercises, outcomes, and revision history. The [project README](../README.md) covers the hackathon brief and local setup.
 
 ### The learner's experience
 
@@ -33,7 +33,7 @@ Each row ends with a browser-visible result. The order supports incremental deli
 
 | Step | Usable result | Hackathon capability |
 |---|---|---|
-| [01 · Explore the workspace](01-workspace.md) | Walk a sample path and try both task actions in the browser. | Learning path and progress UX |
+| [01 · Reopen previous goals](01-workspace.md) | Reopen a saved path from the homepage. | Persistence and progress UX |
 | [02 · Start and revisit plans](02-plan-links.md) | Save a conversation and resume it by link in another browser. | Persistence and multiple goals |
 | [03 · Confirm the skill profile](03-skill-profile.md) | Enter, correct, save, and reopen a profile for a free-form goal. | Skill profile |
 | [04 · Describe a goal in chat](04-chat-intake.md) | Use a real model to turn a conversation into a reviewable profile. | Agent and skill profile |

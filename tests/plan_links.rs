@@ -87,6 +87,29 @@ async fn invalid_opening_fields_share_one_error_and_write_nothing(app: Applicati
 }
 
 #[laravel::test]
+async fn goal_summary_returns_the_saved_creation_time_to_the_bearer(app: Application) -> laravel::Result<()> {
+    let token = issue_token(&app, "Build a CLI").await;
+    db::query!("UPDATE plans SET created_at = '2026-01-01 00:00:00'")
+        .statement()
+        .await?;
+    let endpoint = "/api/plans/current/summary";
+    app.get(endpoint)
+        .await
+        .assert_status(404)
+        .assert_header("cache-control", "no-store");
+    app.get(endpoint)
+        .header("Authorization", format!("Bearer {token}"))
+        .await
+        .assert_ok()
+        .assert_header("cache-control", "no-store")
+        .assert_exact_json(json!({
+            "goal": { "title": "Build a CLI", "createdAt": 1767225600000_i64, "hasProfile": false },
+            "path": null
+        }));
+    Ok(())
+}
+
+#[laravel::test]
 async fn rejected_json_requests_cannot_be_cached(app: Application) {
     for (content_type, body, status) in [
         ("application/json", r#"{"openingMessage":"unfinished"#, 400),

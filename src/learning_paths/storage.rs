@@ -60,6 +60,40 @@ pub(crate) struct LearningPath {
     progress: Progress,
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct PathSummary {
+    status: String,
+    read_only: bool,
+    progress: Progress,
+    remaining_minutes: i64,
+    next_task: Option<String>,
+}
+
+impl LearningPath {
+    pub(crate) fn into_summary(self) -> PathSummary {
+        let remaining_minutes = self
+            .tasks
+            .iter()
+            .filter(|task| task.status == TaskStatus::Remaining)
+            .map(|task| i64::from(task.estimated_minutes))
+            .sum();
+        let next_task = self.next_task_id.and_then(|id| {
+            self.tasks
+                .into_iter()
+                .find(|task| task.id == id)
+                .map(|task| task.action)
+        });
+        PathSummary {
+            status: self.status,
+            read_only: self.read_only,
+            progress: self.progress,
+            remaining_minutes,
+            next_task,
+        }
+    }
+}
+
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct SavedTask {

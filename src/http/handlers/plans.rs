@@ -7,7 +7,7 @@ use crate::profiles::load_profile;
 use crate::skill_catalog;
 use crate::{
     gaps, intake, learning_paths,
-    plans::{create_plan_with_intake, load_plan_messages, resolve_plan_id},
+    plans::{create_plan_with_intake, load_goal_details, load_plan_messages, resolve_plan_id},
 };
 
 pub(super) type PlanResponse = (StatusCode, Json<Value>);
@@ -45,6 +45,23 @@ pub async fn current(headers: HeaderMap) -> PlanResponse {
         Err(response) => return response,
     };
     current_data(plan_id, StatusCode::OK).await
+}
+
+pub async fn summary(headers: HeaderMap) -> PlanResponse {
+    let plan_id = match current_plan_id(&headers).await {
+        Ok(plan_id) => plan_id,
+        Err(response) => return response,
+    };
+    let Ok(goal) = load_goal_details(plan_id).await else {
+        return storage_error();
+    };
+    match learning_paths::load(plan_id).await {
+        Ok(path) => (
+            StatusCode::OK,
+            Json(json!({ "goal": goal, "path": path.map(|path| path.into_summary()) })),
+        ),
+        Err(_) => storage_error(),
+    }
 }
 
 pub async fn submit_intake(headers: HeaderMap, Json(input): Json<Value>) -> PlanResponse {

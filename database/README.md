@@ -11,7 +11,7 @@
 
 ## Plan storage
 
-The [plan migration](migrations/2026_12_07_000000_create_plans_and_messages.rs) creates two tables. Each has a generated bigint primary key and a database-generated `created_at` timestamp.
+The [plan migration](migrations/2026_12_07_000000_create_plans_and_messages.rs) creates two tables. Each has a generated bigint primary key and a database-generated `created_at` timestamp. The goal summary exposes the plan timestamp as epoch milliseconds and uses the current profile goal or the opening message as its title. See the [summary HTTP contract](../src/README.md#http-contract).
 
 | Table | Lookup and stored values |
 |---|---|

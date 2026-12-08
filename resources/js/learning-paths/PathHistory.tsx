@@ -4,25 +4,25 @@ export default function PathHistory({history, completed}: {history?: LearningPat
     return (
         <>
             {completed && completed.length > 0 && (
-                <section aria-labelledby="carried-work" className="space-y-3 rounded-xl border border-slate-200 bg-white p-6">
-                    <h2 id="carried-work" className="text-xl font-semibold">Completed work carried forward</h2>
-                    <ul className="divide-y divide-slate-200">
+                <section aria-labelledby="carried-work" className="space-y-3 surface-panel">
+                    <h2 id="carried-work" className="section-title">Completed work carried forward</h2>
+                    <ul className="divide-y divide-line">
                         {completed.map(task => (
                             <li key={task.id} className="break-words py-2">
                                 <p className="font-medium">{task.action}</p>
-                                <p className="text-sm text-slate-700">{task.finishCondition}</p>
+                                <p className="text-sm text-muted">{task.finishCondition}</p>
                             </li>
                         ))}
                     </ul>
                 </section>
             )}
             {history && history.length > 0 && (
-                <section aria-labelledby="path-history" className="space-y-3 rounded-xl border border-slate-200 bg-white p-6">
-                    <h2 id="path-history" className="text-xl font-semibold">Earlier paths</h2>
+                <section aria-labelledby="path-history" className="space-y-3 surface-panel">
+                    <h2 id="path-history" className="section-title">Earlier paths</h2>
                     {history.map(path => (
-                        <details key={path.revision} className="rounded-md border border-slate-200 p-3">
+                        <details key={path.revision} className="rounded-md border border-line p-3">
                             <summary className="cursor-pointer break-words font-medium">{path.goal} · Version {path.revision}</summary>
-                            <p className="mt-2 text-sm text-slate-700">
+                            <p className="mt-2 text-sm text-muted">
                                 {path.progress.completed} completed, {path.progress.alreadyKnown} already known, {path.progress.remaining} remaining
                             </p>
                             <ul className="mt-2 list-disc space-y-1 pl-6 text-sm">

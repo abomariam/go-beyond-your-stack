@@ -11,7 +11,7 @@
 | `resources/js/profiles/ProfilePanel.tsx` | Switch between `review` and `edit` modes. Own the latest confirmed profile, draft version, submit request, and error state. Render saved goal, experience, and skills, or mount `ProfileForm` when editing. |
 | `resources/js/profiles/ProfileForm.tsx` | Render the controlled goal and experience textareas, the explicit **No prior skills** checkbox, skill name and level fields, add/remove actions, catalog suggestions, and **Confirm profile** and **Cancel** actions. Send draft changes and the submit event to the panel. |
 
-Use the installed React, TypeScript, Inertia, and Tailwind packages. Native form elements, `fetch`, and `AbortController` cover submission and network handling. The existing `resources/js/workspace/ProfileSummary.tsx` couples the scripted sample profile with its gap rationale. The saved-plan panel has its own inputs and review layout.
+Use the installed React, TypeScript, Inertia, and Tailwind packages. Native form elements, `fetch`, and `AbortController` cover submission and network handling.
 
 ## Learner flow
 

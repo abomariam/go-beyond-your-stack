@@ -1,22 +1,10 @@
 # Work log
 
-Keep this log under 200 lines. Record material decisions alongside their first implementation, using the next sequential ID. Add a `Decision: D<n>` trailer for each applicable decision and record the commit's short hash here. Preserve Git history and keep personal details out of the log. Check the trailers and log history before submission.
-
-```sh
-git log --grep="Decision: D1" --oneline && git log --oneline -- .worklog/README.md
-```
+Keep this log under 200 lines. Record material decisions alongside their first implementation, using the next sequential ID. Add a `Decision: D<n>` trailer for each applicable decision and record the commit's short hash here. Preserve Git history and keep personal details out of the log. Before submission, verify with `git log --grep="Decision: D1" --oneline` and `git log --oneline -- .worklog/README.md`.
 
 ## About your build
 
-| | |
-|---|---|
-| Stack you built in | Laravel Rust, React with Inertia, PostgreSQL, Docker Compose |
-| Interface (API, CLI, UI, other) | Browser UI |
-| Coding agent(s) and model(s) | Codex (GPT-6) |
-| LLM used in the agent feature | OpenAI GPT-6.2 Sol (`gpt-6.2-sol`) through the Responses API |
-| Extensions built, if any | None so far |
-
-## Decisions
+Browser UI built with Laravel Rust, React with Inertia, PostgreSQL, and Docker Compose. Coding agent is Codex (GPT-6). The agent feature uses OpenAI GPT-6.2 Sol (`gpt-6.2-sol`) through the Responses API.
 
 ### D1. Run Laravel Rust with Compose and `laravel dev`
 
@@ -32,27 +20,15 @@ git log --grep="Decision: D1" --oneline && git log --oneline -- .worklog/README.
 
 ### D2. Open the scripted sample at the home route
 
-- **When:** Day 2
-- **Area:** Workspace entry and sample interaction
-- **Context:** The first learner-facing feature needs an entry point while the existing database check is still useful during setup.
-- **Options considered:** Keep the connection check at `/` and link to `/sample`, put both on the home page, or move the check to `/setup`.
-- **Choice:** Serve the sample at `/` and the connection check at `/setup`. A goal button reveals one fixed conversation in React state.
-- **Why:** Learners open directly into the workspace. The synthetic conversation can be reviewed repeatedly without a provider or a saved plan, and developers retain a dedicated readiness screen.
-- **Agent's role:** The agent outlined the route and interaction options. The participant chose the two routes and requested that selecting the goal reveal the example.
-- **Commits:** Implemented in `4eadcc8`. Its message includes `Decision: D2` directly below the subject, in the same paragraph. Git reports an empty trailer block.
-- **Looking back:** Pending.
+- **When:** Day 2 **Area:** Workspace entry and sample interaction **Context:** The first learner-facing feature needs an entry point while the existing database check is still useful during setup.
+- **Options considered:** Keep the connection check at `/` and link to `/sample`, put both on the home page, or move the check to `/setup`. **Choice:** Serve the sample at `/` and the connection check at `/setup`. A goal button reveals one fixed conversation in React state. **Why:** Learners open directly into the workspace. The synthetic conversation can be reviewed repeatedly without a provider or a saved plan, and developers retain a dedicated readiness screen.
+- **Agent's role:** The agent outlined the route and interaction options. The participant chose the two routes and requested that selecting the goal reveal the example. **Commits:** Implemented in `4eadcc8`. Its message includes `Decision: D2` directly below the subject, in the same paragraph. Git reports an empty trailer block. **Looking back:** D16 replaced the sample with saved goals.
 
 ### D3. Count practiced and already-known exercises separately
 
-- **When:** Day 2
-- **Area:** Learning path and progress
-- **Context:** The sample needs to tell learners what remains and which exercise is available next.
-- **Options considered:** Treat skipping as deferring the exercise, or record that the learner already knows its specific outcome.
-- **Choice:** Count completed, already known, and remaining separately. Both completed and already known satisfy prerequisites. Derive the first eligible exercise from the ordered list and these statuses.
-- **Why:** A learner can move past familiar material while the completed count still measures exercises practiced. Blocked exercises count toward the remaining work.
-- **Agent's role:** The participant clarified the meaning of skipping during planning. The agent implemented the summary and guarded task updates in two reviewable steps.
-- **Commits:** Implemented in `4eadcc8`. The same message includes `Decision: D3` in the subject paragraph.
-- **Looking back:** In the browser walkthrough, marking A already known unlocked B. Completing B and C finished the sample with two completed and one already known. Reset kept the exchange visible.
+- **When:** Day 2 **Area:** Learning path and progress **Context:** The sample needs to tell learners what remains and which exercise is available next.
+- **Options considered:** Treat skipping as deferring the exercise, or record that the learner already knows its specific outcome. **Choice:** Count completed, already known, and remaining separately. Both completed and already known satisfy prerequisites. Derive the first eligible exercise from the ordered list and these statuses. **Why:** A learner can move past familiar material while the completed count still measures exercises practiced. Blocked exercises count toward the remaining work.
+- **Agent's role:** The participant clarified the meaning of skipping during planning. The agent implemented the summary and guarded task updates in two reviewable steps. **Commits:** Implemented in `4eadcc8`. The same message includes `Decision: D3` in the subject paragraph. **Looking back:** In the browser walkthrough, marking A already known unlocked B. Completing B and C finished the sample with two completed and one already known. Reset kept the exchange visible.
 
 ### D4. Resolve plan links by token digest
 
@@ -197,3 +173,27 @@ git log --grep="Decision: D1" --oneline && git log --oneline -- .worklog/README.
 - **Agent's role:** The participant rejected the initial simulation switch and directed the real invalid-key flow. The agent removed the switch and verified recovery.
 - **Commits:** `41c5006`.
 - **Looking back:** Fixed replies exercised timeouts and malformed responses. Chromium verified a live analysis and path, recovery from a real OpenAI HTTP 401, and a successful retry that preserved progress recorded during the failure.
+
+### D16. List saved goals in the learner's browser
+
+- **When:** Day 4
+- **Area:** Homepage and plan access
+- **Context:** Learners need to reopen their previous plans from the homepage.
+- **Options considered:** Keep a browser history of opened links or add account ownership with a server-side index.
+- **Choice:** Replace the demo with browser-local goal history. Remember links on creation and successful opens.
+- **Why:** The server stores only link digests. Browser history retains the learner's links without exposing other learners' plans.
+- **Agent's role:** The participant requested the goal list and removal of the scripted demo. The agent reused the plan-link flow.
+- **Commits:** Pending.
+- **Looking back:** Chromium verified creation, renaming, and restoring persisted exercise progress from the homepage.
+
+### D17. Give saved goals a progress dashboard and share the app theme
+
+- **When:** Day 4
+- **Area:** Dashboard, plan reads, and design system
+- **Context:** The participant asked for a friendlier homepage with creation dates and exercise progress, plus consistent application styling.
+- **Options considered:** Fetch entire conversation snapshots or serve a compact bearer-scoped goal summary. Use page-specific utility colors or share semantic theme tokens and component styles.
+- **Choice:** Load a summary for each remembered plan and apply a shared palette, type scale, and control styles across pages.
+- **Why:** The summary reuses saved path progress without sending transcripts or consulting the model. Shared styles keep the dashboard and plan workflow visually consistent.
+- **Agent's role:** The agent designed the dashboard and integrated goal metadata from PostgreSQL and the learning path.
+- **Commits:** Pending.
+- **Looking back:** Chromium verified saved totals, keyboard resume, and summary retry. Rust coverage verifies the creation timestamp and saved progress fields.

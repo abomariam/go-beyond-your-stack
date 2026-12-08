@@ -133,6 +133,22 @@ async fn final_outcomes_unlock_prerequisites_and_restore_the_next_task(app: Appl
     assert_eq!(practiced["path"]["nextTaskId"], *c);
     assert_eq!(practiced, read(&app, &plan.auth).await);
 
+    let summary = app
+        .get("/api/plans/current/summary")
+        .header("Authorization", &plan.auth)
+        .await
+        .assert_ok()
+        .assert_header("cache-control", "no-store")
+        .json();
+    assert_eq!(summary["goal"]["title"], "Build a small book API");
+    assert_eq!(summary["path"]["progress"], practiced["path"]["progress"]);
+    assert_eq!(summary["path"]["nextTask"], practiced["path"]["tasks"][2]["action"]);
+    assert_eq!(
+        summary["path"]["remainingMinutes"],
+        practiced["path"]["tasks"][2]["estimatedMinutes"]
+    );
+    assert!(summary.get("messages").is_none());
+
     let finished = update(&app, &plan.auth, c, "completed", 200).await;
     assert_eq!(
         finished["path"]["progress"],
