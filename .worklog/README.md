@@ -195,5 +195,5 @@ Browser UI built with Laravel Rust, React with Inertia, PostgreSQL, and Docker C
 - **Context:** The participant confirmed this is a single-user app and directed that every visitor see all plans without authentication.
 - **Options considered:** Continue indexing private links in each browser or use public plan IDs and a database-backed list.
 - **Choice:** List all plans with one API request and open plans by their existing IDs. **Why:** The same plans and saved progress are available from every browser.
-- **Agent's role:** The agent replaced the local index and bearer routes with public ID routes and a database summary query. **Commits:** Pending.
+- **Agent's role:** The agent replaced the local index and bearer routes with public ID routes and a database summary query. **Commits:** `4b3f90a`.
 - **Looking back:** PostgreSQL integration tests covered listing and saved progress. Chromium verified creation, retry, and reopening from a fresh context with browser storage disabled.
