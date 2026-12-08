@@ -1,46 +1,27 @@
 # Learning path workspace
 
-## Product specification
+The [Rust](../src/README.md), [browser](../resources/README.md), [database](../database/README.md), and [test](../tests/README.md) contracts describe the automatic coaching flow. The [project README](../README.md) covers the hackathon brief and local setup.
 
-A developer describes their current skills and a goal in chat, checks what the app understood, and gets an ordered set of exercises they can work through. The goal can be a role, project, or new stack. The learner can return through the plan's link, record progress, or ask for a different path as their needs change.
+## Learner experience
 
-The workspace at `/` lists goals created or opened in the current browser and links to each saved plan. **New plan** starts live chat intake with an editable profile draft and a manual entry option. After confirmation, chat can update gap analysis, generate an exercise path, and propose revisions to a saved path. The plan link restores the conversation, profile, analysis, exercises, outcomes, and revision history. The [project README](../README.md) covers the hackathon brief and local setup.
+1. The learner starts a conversation by describing a role, a project, or a stack they want to learn. The plan link lets them resume the same conversation and path.
+2. The coach asks focused questions about the goal and starting point when an answer would materially change the path. It records supported skills, levels, and experience. If the learner asks to proceed with unknowns, the coach uses the facts available and keeps unknowns explicit.
+3. As soon as the coach has enough context, it automatically generates and saves the profile, gap analysis, and ordered exercises during that turn. The assistant explains the result and the workspace displays the saved profile and progress above the exercises.
+4. When the learner corrects a profile fact, changes the goal, or asks to adapt the exercises or pace, the coach applies the change in the same turn. If the request is ambiguous, it asks for the missing fact. A question about the current plan gets a conversational answer.
+5. The learner records completed exercises and can resume at the next available task. An automatic update carries forward outcomes on exercises whose learning objectives still apply. A covered goal has a saved path with zero exercises.
 
-### The learner's experience
+## Application design
 
-1. **Start a conversation.** “I've built REST APIs with Laravel for three years. I want to build my first API with FastAPI.” The learner gets a unique revisit link for this conversation and plan. They can start a separate conversation for another goal. Anyone with a plan's link can open and update it without an account.
-2. **Confirm a profile.** Chat asks for information that would affect the plan, such as the learner's Python experience. The learner reviews and edits the proposed skills, proficiency levels, experience, and goal. Unknown experience stays unknown until clarified.
-3. **Understand the gaps.** A “Why this path?” panel identifies the goal's requirements, what transfers from the confirmed profile, and what the learner needs to practice. In the example, experience designing REST endpoints can transfer while using FastAPI routing remains a gap. A learner can correct an assumption.
-4. **Work the path.** The main panel highlights the next available exercise. Each task names an observable outcome, a finish condition, an estimated practice time in minutes, the gap it addresses, and any prerequisites. If the learner already meets every requirement, the app explains why the path has zero tasks.
-5. **Record progress.** **Done** records a finished exercise. **Already know this** is the Skip action and records self-reported knowledge of that particular outcome. Either satisfies the task for dependent exercises. The summary counts completed, already known, and remaining tasks separately.
-6. **Adapt or start fresh.** “I have 15 minutes per session” or “I want to build a CLI instead” opens a proposed exercise revision. Updated analysis saves as soon as it is available. The learner can inspect and accept or decline the exercise changes. Accepted revisions retain progress on surviving outcomes and list retired completed work separately. Starting a new plan creates an independent history.
+- **One conversational orchestrator.** Run the opening message, follow-ups, corrections, and retries through one chat flow. The orchestrator chooses between a direct reply, a clarifying question, and a tool call. It calls the appropriate tool as soon as the evidence is sufficient. Rig runs the OpenAI Responses tool loop, as recorded in [D19](../.worklog/README.md#d19-let-the-coaching-agent-invoke-learning-path-tools).
+- **Two tools backed by one service.** `generate_learning_path` takes the initial profile facts supported by the conversation. `update_learning_path` loads the saved profile and current path and takes only the changes supported by the learner's message. The server supplies plan identity and version context to both. A structured planner call drafts goal requirements and exercises inside either tool. The service reuses the domain checks for skill evidence, exercise coverage, dependencies, estimates, and progress.
+- **One commit for each change.** Build and validate the proposed profile, analysis, and exercises before writing. Then commit the consistent snapshot in one PostgreSQL transaction. For pace or exercise-only changes, use the saved profile and current analysis. Check source versions under the plan lock so a concurrent edit or progress write cannot be overwritten. Return the committed revision, exercise changes, progress, and next task to the orchestrator for its reply.
+- **One recovery flow.** Keep the learner message and attempt identity. If planning fails before commit, show a retryable chat error and keep the existing saved state usable. If the commit succeeds and the final assistant response fails, retry the reply using the committed tool result. Replaying the same turn must produce at most one path write.
 
-### Components and interactions
+## Verify the workspace
 
-| Component | Responsibility and handoff |
-|---|---|
-| React and Inertia | Render chat, editable profile, gap summary, tasks, revision preview, and progress. The saved-plan page receives the public skill catalog through Inertia and loads the conversation and profile through the bearer API. Send learner actions to same-origin routes and display the saved result or a recoverable error. |
-| Laravel Rust | Resolve the plan link, load its state, coordinate model calls, validate proposed changes, compute task eligibility, and save accepted updates. The server owns task identity and progress. |
-| Skill catalog | Supply stable names and IDs from the [starter graph](../skills.json). Parent links describe a taxonomy. The planner determines teaching prerequisites from the goal and outcomes. New skills can be represented in the plan. |
-| LLM provider | OpenAI GPT-6.2 Sol asks focused questions, proposes an editable profile, evaluates the confirmed profile against the goal, and drafts initial exercises or exercise revisions. Fixed responses make individual capabilities testable. |
-| PostgreSQL | Store each conversation, confirmed profile, goal, accepted analysis, active tasks, progress, and information needed to apply or decline a proposed revision. Opening the same link restores this state. |
+1. Start a plan with “I want to build my first FastAPI API. I’m a beginner in Python and have built REST APIs in Laravel for three years.” Verify that the profile, progress, and exercises appear in the same turn. On a second plan, start with “Learn FastAPI” and answer the clarifying question. The assistant saves the new path when it has enough context.
+2. Record one available exercise as **Done**. Ask the assistant to limit future practice to 15 minutes per session. Verify that remaining exercises fit the limit and relevant completed work keeps its outcome. Ask a question about an exercise and verify that the saved exercises and progress stay the same.
+3. Correct a profile fact in chat. Verify that the profile and exercises update together. Reopen the plan from the workspace to check the current exercises and next task.
+4. Follow the [provider failure walkthrough](../README.md#rehearse-provider-failure-locally). Retry the saved message and verify that the path remains usable and exercises appear only once.
 
-During generation, Laravel sends the minimum relevant learning context to the model, validates its response, saves a complete result, and returns it to the browser. During progress updates it reads and writes PostgreSQL directly. If generation fails, the learner can retry from saved input. If revision fails, the current path stays usable. Implementation follows the [Rust](../src/README.md), [browser](../resources/README.md), [database](../database/README.md), and [test](../tests/README.md) contracts. The [decision log](../.worklog/README.md) records accepted implementation decisions. The remaining milestones describe their planned behavior.
-
-### Delivery milestones
-
-Each row ends with a browser-visible result. The order supports incremental delivery. Each file also describes how to supply its starting state directly so verification can focus on that milestone without replaying earlier conversations or relying on future features.
-
-| Step | Usable result | Hackathon capability |
-|---|---|---|
-| [01 · Reopen previous goals](01-workspace.md) | Reopen a saved path from the homepage. | Persistence and progress UX |
-| [02 · Start and revisit plans](02-plan-links.md) | Save a conversation and resume it by link in another browser. | Persistence and multiple goals |
-| [03 · Confirm the skill profile](03-skill-profile.md) | Enter, correct, save, and reopen a profile for a free-form goal. | Skill profile |
-| [04 · Describe a goal in chat](04-chat-intake.md) | Use a real model to turn a conversation into a reviewable profile. | Agent and skill profile |
-| [05 · Understand the gaps](05-gap-analysis.md) | See what transfers and which skills the goal still requires. | Gap analysis |
-| [06 · Generate the learning path](06-learning-path.md) | Open an ordered, estimated set of exercises tied to those gaps. | Learning path and agent |
-| [07 · Record and resume progress](07-progress.md) | Mark outcomes, unlock work, and resume at the next task. | Progress check |
-| [08 · Revise a path in progress](08-plan-revisions.md) | Preview and accept a changed path while preserving earned progress. | Progress check and agent |
-| [09 · Recover from a failed call](09-recovery.md) | Recover from interrupted planning and finish the demo journey. | Agent failure handling and evaluation |
-
-The milestones share the synthetic Laravel-to-FastAPI example so the final demo can follow one learner. Use the Gleam CLI example in steps 03–06 to check that an unrelated stack and goal outside the starter vocabulary work as well. No curated list limits the goals a learner can enter.
+Automated checks cover a synthetic Responses round trip, a failure after the tool commits, an upstream authentication failure, and progress eligibility. See the [test contract](../tests/README.md).

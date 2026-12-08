@@ -52,7 +52,7 @@ Done with the five core capabilities? Go further with features of your own, and 
 
 ### Local development
 
-The project uses Laravel Rust 0.2.0, React with TypeScript and Inertia, Vite Plus, PostgreSQL 18, and Docker Compose.
+The project uses Laravel Rust 0.2.0, Rig, React with TypeScript and Inertia, Vite Plus, PostgreSQL 18, and Docker Compose.
 
 Copy the environment template to `.env`. Both Compose services read their settings from that local file.
 
@@ -60,12 +60,11 @@ Copy the environment template to `.env`. Both Compose services read their settin
 cp .env.example .env
 ```
 
-Fill in `POSTGRES_PASSWORD` with a hex password, which you can generate with `openssl rand -hex 24`. Set `APP_KEY` to `base64:` followed by the output of `openssl rand -base64 32`. If you already have a PostgreSQL volume from the earlier setup, reuse its existing password. The earlier app container kept its password and key at `/run/dev-config/postgres-password` and `/run/dev-config/app-key`.
+Fill in `POSTGRES_PASSWORD` with a hex password, which you can generate with `openssl rand -hex 24`. Set `APP_KEY` to `base64:` followed by the output of `openssl rand -base64 32`.
 
-For chat intake, set `OPENAI_API_KEY` in the local `.env`. The app uses `OPENAI_MODEL=gpt-6.2-sol` by default. If you add the key to a running setup, apply it with `docker compose up -d app`. Manual profile entry also works without a provider key.
+Set `OPENAI_API_KEY` in the local `.env` to enable coaching. The default model is `gpt-6.2-sol`. Requests use the OpenAI Responses API with `store: false`. Restart the app container after changing its environment.
 
-For local debugging with synthetic messages, set `OPENAI_LOG_RAW_RESPONSE=true` in `.env` and recreate the app with `docker compose up -d --no-build --no-deps app`. Use `docker compose logs -f app` to see the provider response body and the separate validation reason. The response body can contain learning details from the conversation. Set the flag back to false and recreate the app when finished. The flag only takes effect with `APP_ENV=local`.
-
+Use a fresh PostgreSQL database for this schema.
 Run the migrations once, then start the app.
 
 ```sh
@@ -75,14 +74,11 @@ docker compose up
 
 Open the [homepage](http://127.0.0.1:8000) to start a new plan or reopen any goal you created or opened in this browser. Saved goals show when the plan was created, how many tasks you’ve addressed, the estimated practice time left, and what’s next. To add a plan from another browser or from before goal history was introduced, open its saved link. The [setup page](http://127.0.0.1:8000/setup) checks the database connection.
 
-Choose **New plan** to start a conversation. Enter a goal such as “Learn FastAPI” and select **Start plan**. Answer the intake question or ask the assistant to proceed with what you shared. Review and confirm the profile draft, or choose **Enter profile manually**. Then ask in chat what you still need to learn. The result appears under **Why this path?**. Chat can explain the result, apply a correction such as “My Python level is advanced,” and automatically evaluate again. **Retry assistant** uses the saved message when a reply fails.
+Choose **New plan** and describe a learning goal and your starting point. The assistant asks a focused question when it needs more information. As soon as it has enough, it saves the skill profile, gap analysis, and ordered exercises together. The saved plan opens with the skill profile and progress above the exercise list.
 
-The first saved gap analysis automatically generates a learning path. Each exercise shows what to do, how to tell when it’s finished, the time estimate, and any prerequisites. Use **Done** or **Already know this** on an available exercise. Either final outcome unlocks dependent work, and the plan link restores the counts and next exercise. A failed generation leaves the profile and analysis available and offers **Retry path generation**. A newer profile or analysis makes an outdated path read-only and preserves its recorded outcomes.
+Use **Done** on an available exercise to complete it and unlock dependent work. Ask in chat to correct your profile, change your goal, or adjust the pace. The app applies the change automatically and carries progress on exercises that still serve the path. Reopen a plan from the workspace or its browser address to restore the conversation, profile, exercises, and progress. Anyone with the link can read and update the plan.
 
-Ask in chat to change the exercises, pace, or goal. Updated analysis saves as soon as it is ready. **Review path revision** shows the proposed exercises and counts before you accept or decline. Completed work outside the revised goal appears in **Completed work carried forward**, and the earlier path stays available in history. See the [revision walkthrough](docs/08-plan-revisions.md#verify-in-isolation).
-
-Use **Copy plan link** to revisit the conversation, profile, analysis, exercises, and progress in a private window. Anyone with the link can read and update the plan. See the [intake walkthrough](docs/04-chat-intake.md#verify-in-isolation), [gap analysis walkthrough](docs/05-gap-analysis.md#verify-in-isolation), [learning path walkthrough](docs/06-learning-path.md#verify-in-isolation), and [progress walkthrough](docs/07-progress.md#verify-in-isolation).
-
+See the [verification walkthrough](docs/README.md#verify-the-workspace).
 ### Rehearse provider failure locally
 
 Generate a path with a working key, then temporarily replace `OPENAI_API_KEY` in the local `.env` with an invalid value. Recreate the app container to load the change.
@@ -91,7 +87,7 @@ Generate a path with a working key, then temporarily replace `OPENAI_API_KEY` in
 docker compose up -d --no-build --no-deps app
 ```
 
-Send a chat message from the saved plan. OpenAI rejects the request and the workspace shows **Retry assistant** alongside the saved message. The current path still accepts progress. Restore the working key in `.env`, run the same Compose command, and select **Retry assistant**. See the [recovery walkthrough](docs/09-recovery.md#evaluate-the-integrated-product).
+Send a chat message from the saved plan. OpenAI rejects the request and the workspace shows **Retry assistant** alongside the saved message. The current path still accepts progress. Restore the working key in `.env`, run the same Compose command, and select **Retry assistant**.
 
 The initial image download and Rust compilation can take several minutes. On subsequent starts, run `docker compose up`. Run `docker compose run --rm app laravel migrate` again when migrations change. React changes hot-reload through Vite on port 5173, and Rust changes trigger a rebuild. If either host port is occupied, choose free ports in `.env` and use the configured app port in the browser.
 

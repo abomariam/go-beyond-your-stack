@@ -18,8 +18,8 @@ export type SavedGoal = {
 };
 
 export type GoalSummary = {
-    goal: { title: string; createdAt: number; hasProfile: boolean };
-    path: (Pick<LearningPath, 'status' | 'readOnly' | 'progress'> & {
+    goal: { title: string; createdAt: number };
+    path: (Pick<LearningPath, 'progress'> & {
         remainingMinutes: number;
         nextTask: string | null;
     }) | null;

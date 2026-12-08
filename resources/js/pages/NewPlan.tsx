@@ -19,7 +19,7 @@ export default function NewPlan() {
             const response = await fetch('/api/plans', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-                body: JSON.stringify({ openingMessage: message, startIntake: true }),
+                body: JSON.stringify({ openingMessage: message }),
             });
             if (response.status === 422) {
                 const { errors } = await response.json();

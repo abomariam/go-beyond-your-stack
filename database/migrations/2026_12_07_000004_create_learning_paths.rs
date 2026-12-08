@@ -3,21 +3,14 @@ use laravel::db::{self, AnyTransaction};
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     db::query!(
         tx,
-        "ALTER TABLE plan_gap_analyses ADD COLUMN revision INTEGER NOT NULL DEFAULT 1 CHECK (revision > 0)"
-    )
-    .statement()
-    .await?;
-    db::query!(
-        tx,
         "CREATE TABLE plan_learning_paths (
             plan_id BIGINT PRIMARY KEY REFERENCES plan_gap_analyses(plan_id),
             analysis_revision INTEGER NOT NULL CHECK (analysis_revision > 0),
             profile_version INTEGER NOT NULL CHECK (profile_version > 0),
             goal TEXT NOT NULL,
-            status TEXT NOT NULL CHECK (status IN ('working', 'failed', 'ready')),
-            attempt INTEGER NOT NULL CHECK (attempt > 0),
-            claimed_until TIMESTAMPTZ,
-            CHECK ((status = 'working') = (claimed_until IS NOT NULL))
+            revision INTEGER NOT NULL DEFAULT 1 CHECK (revision > 0),
+            progress_version INTEGER NOT NULL DEFAULT 0 CHECK (progress_version >= 0),
+            pace_minutes INTEGER CHECK (pace_minutes > 0)
         )"
     )
     .statement()
@@ -30,11 +23,12 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             position INTEGER NOT NULL CHECK (position >= 0),
             gap_id TEXT NOT NULL,
             gap_skill TEXT NOT NULL,
-            action TEXT NOT NULL,
-            finish_condition TEXT NOT NULL,
+            title TEXT NOT NULL,
+            description TEXT NOT NULL,
             estimated_minutes INTEGER NOT NULL CHECK (estimated_minutes > 0),
+            status TEXT NOT NULL DEFAULT 'remaining' CHECK (status IN ('remaining', 'completed')),
             UNIQUE (plan_id, id),
-            UNIQUE (plan_id, position)
+            UNIQUE (plan_id, position) DEFERRABLE INITIALLY DEFERRED
         )"
     )
     .statement()

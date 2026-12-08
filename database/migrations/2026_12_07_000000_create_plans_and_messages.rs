@@ -1,4 +1,4 @@
-use laravel::db::AnyTransaction;
+use laravel::db::{self, AnyTransaction};
 
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
@@ -7,6 +7,10 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.string("token_digest").length(64).unique();
             table.timestamp("created_at").use_current();
         })
+        .await?;
+
+    db::query!(tx, "ALTER TABLE plans ADD COLUMN snapshot_version BIGINT NOT NULL DEFAULT 0")
+        .statement()
         .await?;
 
     tx.schema()

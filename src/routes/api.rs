@@ -7,10 +7,7 @@ use laravel::{
 use serde_json::json;
 use std::time::Duration;
 
-use crate::http::{
-    handlers::{plans, profiles},
-    middleware::no_store,
-};
+use crate::http::{handlers::plans, middleware::no_store};
 
 pub fn routes(route: &mut Router) {
     route.get("/version", async || Json(json!({ "laravel": laravel::VERSION })));
@@ -19,15 +16,10 @@ pub fn routes(route: &mut Router) {
         route.post("/plans", plans::store);
         route.get("/plans/current", plans::current);
         route.get("/plans/current/summary", plans::summary);
-        route.post("/plans/current/intake", plans::submit_intake);
-        // Coaching can call the provider again to generate a path or revision.
         route
             .post("/plans/current/chat", plans::submit_chat)
-            .middleware(Timeout::after(60.seconds()));
-        route.post("/plans/current/path/retry", plans::retry_path);
+            .middleware(Timeout::after(90.seconds()));
         route.put("/plans/current/path/progress", plans::save_progress);
-        route.post("/plans/current/path/revision", plans::update_revision);
-        route.put("/plans/current/profile", profiles::save);
     });
 
     route.fallback(async || laravel::abort(404));

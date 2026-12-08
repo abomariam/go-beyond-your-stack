@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { retryLearningPath, saveTaskOutcome, type SavedPlanData } from '../intake/api';
-import type { LearningPath, TaskOutcome } from './types';
+import { fetchCurrentPlan, completeTask, type SavedPlanData } from '../chat/api';
 
 interface SavedLearningPathProps {
     token: string;
@@ -8,70 +7,38 @@ interface SavedLearningPathProps {
     onUpdate: (data: SavedPlanData) => void;
 }
 
-type PathAction = { kind: 'generate' } | { kind: 'record'; taskId: string; outcome: TaskOutcome };
-
 const taskLabels = {
     next: ['Next', 'bg-brand text-on-brand'],
     available: ['Available', 'bg-brand-soft text-brand'],
     blocked: ['Blocked', 'bg-caution-soft text-caution'],
-    remaining: ['Remaining', 'bg-canvas text-muted'],
     completed: ['Completed', 'bg-success-soft text-success'],
-    already_known: ['Already known', 'bg-success-soft text-success'],
 };
 
-function PathProgress({ path, onJump }: { path: LearningPath; onJump?: () => void }) {
-    const { completed, alreadyKnown, remaining } = path.progress;
-    const addressed = completed + alreadyKnown;
-    const total = addressed + remaining;
-    let totalMinutes = 0;
-    let coveredMinutes = 0;
-    for (const task of path.tasks) {
-        totalMinutes += task.estimatedMinutes;
-        if (task.status !== 'remaining') coveredMinutes += task.estimatedMinutes;
-    }
-
-    return (
-        <div className="space-y-3 rounded-control bg-canvas p-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
-                <h3 className="font-semibold">{remaining === 0 ? 'Path finished' : 'Path progress'}</h3>
-                <p className="font-semibold text-brand tabular-nums">{coveredMinutes} of {totalMinutes} estimated min covered</p>
-            </div>
-            <progress className={`goal-progress ${remaining === 0 ? 'text-success' : ''}`}
-                aria-label="Estimated minutes covered" value={coveredMinutes} max={totalMinutes}
-                aria-valuetext={`${coveredMinutes} of ${totalMinutes} estimated minutes covered`} />
-            <div role="status" className="space-y-1 text-sm">
-                <p className="font-medium">{addressed} of {total} exercises addressed</p>
-                <p className="text-muted">{completed} completed, {alreadyKnown} already known, {remaining} remaining</p>
-            </div>
-            {onJump && (
-                <button type="button" className="text-link text-sm" onClick={onJump}>
-                    Jump to next exercise
-                </button>
-            )}
-        </div>
-    );
-}
-
 export default function SavedLearningPath({ token, data, onUpdate }: SavedLearningPathProps) {
-    const { path, profile, analysis } = data;
-    const [pending, setPending] = useState<PathAction | null>(null);
+    const { path } = data;
+    const [pendingTaskId, setPendingTaskId] = useState<string | null>(null);
     const [error, setError] = useState('');
     const request = useRef<AbortController | null>(null);
     const nextExercise = useRef<HTMLHeadingElement>(null);
 
     useEffect(() => () => request.current?.abort(), []);
 
-    async function submit(action: PathAction) {
+    async function complete(taskId: string) {
         if (request.current) return;
         const controller = new AbortController();
         request.current = controller;
-        setPending(action);
+        setPendingTaskId(taskId);
         setError('');
         try {
-            const response = action.kind === 'generate'
-                ? await retryLearningPath(token, controller.signal)
-                : await saveTaskOutcome(token, action.taskId, action.outcome, controller.signal);
-            if (!response.ok && response.status !== 409) throw new Error('Path request failed');
+            const response = await completeTask(token, taskId, controller.signal);
+            if (response.status === 404) {
+                const latest = await fetchCurrentPlan(token, controller.signal);
+                if (!latest.ok) throw new Error('Plan refresh failed');
+                onUpdate(await latest.json() as SavedPlanData);
+                setError('That exercise has changed. The current path is shown below.');
+                return;
+            }
+            if (!response.ok && response.status !== 409) throw new Error('Progress request failed');
             const { progressError, ...saved } = await response.json() as SavedPlanData & { progressError?: string };
             if (!controller.signal.aborted) {
                 onUpdate(saved);
@@ -79,67 +46,44 @@ export default function SavedLearningPath({ token, data, onUpdate }: SavedLearni
             }
         } catch {
             if (!controller.signal.aborted) {
-                setError(action.kind === 'generate' ? 'Couldn’t reach path generation. Try again.' : 'Couldn’t save your progress. Try again.');
+                setError('Couldn’t save your progress. Try again.');
             }
         } finally {
             if (!controller.signal.aborted) {
                 request.current = null;
-                setPending(null);
+                setPendingTaskId(null);
             }
         }
     }
 
-    const hasCurrentAnalysis = analysis !== undefined && analysis.profileVersion === profile?.version;
-    const stale = path && (path.readOnly || (profile?.version ?? 0) > path.profileVersion || (analysis?.revision ?? 0) > path.analysisRevision);
-    const working = path?.status === 'working' || pending?.kind === 'generate';
-    const ready = path?.status === 'ready';
-    const covered = hasCurrentAnalysis && analysis.requirements.every(requirement => requirement.status === 'met');
-    const titles = new Map(path?.tasks.map(task => [task.id, task.action]));
+    const titles = new Map(path?.tasks.map(task => [task.id, task.title]));
 
     return (
         <section className="space-y-4" aria-labelledby="path">
-            <div className="surface-panel space-y-4">
-                <h2 id="path" className="section-title">Learning path</h2>
-                {working && <p role="status" className="text-muted">Generating your exercises…</p>}
-                {error && <p role="alert" className="text-danger">{error}</p>}
-                {ready && <>
-                    <div className="space-y-1">
-                        <p className="font-medium wrap-anywhere">{path.goal}</p>
-                        {path.paceMinutes !== null && <p className="text-sm text-muted">Practice sessions of up to {path.paceMinutes} minutes</p>}
-                    </div>
-                    {stale && (
-                        <p role="status" className="rounded-md bg-caution-soft p-3 text-caution">
-                            This saved path uses an earlier gap analysis or profile and is read-only.
-                        </p>
-                    )}
-                    {path.tasks.length > 0
-                        ? <PathProgress path={path}
-                            onJump={!stale && path.nextTaskId ? () => nextExercise.current?.focus() : undefined} />
-                        : <p className="text-muted">Your profile met every requirement in this analysis, so no exercises are needed.</p>}
-                </>}
-                {!ready && !working && <>
-                    {path?.status === 'failed' && <p role="alert" className="text-danger">Couldn’t generate exercises. Your profile and gap analysis are saved.</p>}
-                    {!hasCurrentAnalysis
-                        ? <p className="text-muted">Your learning path hasn’t been generated yet. A current gap analysis is needed first.</p>
-                        : !path && covered
-                          ? <p className="text-muted">Your profile meets every requirement, so no exercises are needed.</p>
-                          : <button type="button" onClick={() => void submit({kind: 'generate'})} className="button-primary">
-                                {path?.status === 'failed' || error ? 'Retry path generation' : 'Generate exercises'}
-                            </button>}
-                </>}
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+                <h2 id="path" className="section-title">Exercises</h2>
+                {path?.nextTaskId && (
+                    <button type="button" className="text-link text-sm" onClick={() => nextExercise.current?.focus()}>
+                        Jump to next exercise
+                    </button>
+                )}
             </div>
-            {ready && path.tasks.length > 0 && (
+            {error && <p role="alert" className="text-danger">{error}</p>}
+            {!path && <p className="text-muted">{data.chat.status === 'working'
+                ? 'The assistant is working on your request.'
+                : 'Your exercises will appear here once the assistant has enough information.'}</p>}
+            {path?.tasks.length === 0 && <p className="text-muted">Your current skills cover this goal. There are no exercises to complete.</p>}
+            {path && path.tasks.length > 0 && (
                 <ol role="list" aria-label="Exercises in path order" className="space-y-4">
                     {path.tasks.map(task => {
-                        const next = !stale && path.nextTaskId === task.id;
+                        const next = path.nextTaskId === task.id;
                         const blocked = task.unmetPrerequisiteIds.length > 0;
-                        const available = task.status === 'remaining' && !blocked && !stale;
+                        const available = task.status === 'remaining' && !blocked;
                         const state = task.status === 'remaining'
-                            ? (next ? 'next' : blocked ? 'blocked' : available ? 'available' : 'remaining')
+                            ? (next ? 'next' : blocked ? 'blocked' : 'available')
                             : task.status;
                         const [label, tone] = taskLabels[state];
-                        const prerequisites = blocked ? task.unmetPrerequisiteIds : task.prerequisiteIds;
-                        const saving = pending?.kind === 'record' && pending.taskId === task.id;
+                        const saving = pendingTaskId === task.id;
 
                         return (
                             <li key={task.id} className={`surface-panel space-y-4 ${next ? 'border-brand-line border-s-4 border-s-brand' : ''}`}>
@@ -151,36 +95,26 @@ export default function SavedLearningPath({ token, data, onUpdate }: SavedLearni
                                         </span>
                                     </div>
                                     <h3 ref={next ? nextExercise : undefined} tabIndex={next ? -1 : undefined}
-                                        className="text-lg leading-snug font-semibold wrap-anywhere">{task.action}</h3>
+                                        className="text-lg leading-snug font-semibold wrap-anywhere">{task.title}</h3>
                                     <p className="text-sm wrap-anywhere text-muted">
                                         <span className="font-medium text-brand">Skill</span> · {task.gapSkill}
                                     </p>
                                 </div>
-                                <dl className="space-y-2 text-sm wrap-anywhere">
-                                    <div>
-                                        <dt className="font-semibold">Finish when</dt>
-                                        <dd className="text-muted">{task.finishCondition}</dd>
-                                    </div>
-                                    {task.prerequisiteIds.length > 0 && (
-                                        <div>
-                                            <dt className={`font-semibold ${blocked ? 'text-caution' : ''}`}>
-                                                {blocked ? 'Requires' : 'Prerequisites met'}
-                                            </dt>
-                                            <dd className="text-muted">{prerequisites.map(id => titles.get(id)).join(', ')}</dd>
-                                        </div>
-                                    )}
-                                </dl>
+                                <p className="text-sm whitespace-pre-line wrap-anywhere text-muted">{task.description}</p>
+                                {blocked && (
+                                    <dl className="text-sm wrap-anywhere">
+                                        <dt className="font-semibold text-caution">Requires</dt>
+                                        <dd className="text-muted">
+                                            {task.unmetPrerequisiteIds.map(id => titles.get(id)).join(', ')}
+                                        </dd>
+                                    </dl>
+                                )}
                                 {available && (
                                     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-4">
-                                        <button type="button" disabled={pending !== null}
-                                            onClick={() => void submit({ kind: 'record', taskId: task.id, outcome: 'completed' })}
+                                        <button type="button" disabled={pendingTaskId !== null}
+                                            onClick={() => void complete(task.id)}
                                             className={next ? 'button-primary' : 'button-secondary'}>
                                             Done
-                                        </button>
-                                        <button type="button" disabled={pending !== null}
-                                            onClick={() => void submit({ kind: 'record', taskId: task.id, outcome: 'already_known' })}
-                                            className="text-link min-h-11 px-2 text-sm">
-                                            Already know this
                                         </button>
                                         {saving && <span role="status" className="text-sm text-muted">Saving…</span>}
                                     </div>

@@ -1,14 +1,13 @@
 mod app;
+mod coaching;
 pub mod config;
 mod console;
 pub mod events;
 mod gaps;
 pub mod http;
-mod intake;
 mod learning_paths;
 pub mod listeners;
 pub mod models;
-mod openai;
 pub mod plans;
 pub mod profiles;
 pub mod routes;

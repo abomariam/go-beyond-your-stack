@@ -11,8 +11,8 @@ function creationTime(row: GoalRow) {
 
 function Overview({ goals }: { goals: GoalRow[] }) {
     const summaries = goals.map(goal => goal.details).filter((details): details is GoalSummary => typeof details === 'object');
-    const paths = summaries.flatMap(summary => summary.path?.status === 'ready' ? [summary.path] : []);
-    const inProgress = paths.filter(path => !path.readOnly && path.progress.remaining > 0).length;
+    const paths = summaries.flatMap(summary => summary.path ? [summary.path] : []);
+    const inProgress = paths.filter(path => path.progress.remaining > 0).length;
     const practiced = paths.reduce((count, path) => count + path.progress.completed, 0);
     const stats = [
         { label: 'Saved goals', value: goals.length },

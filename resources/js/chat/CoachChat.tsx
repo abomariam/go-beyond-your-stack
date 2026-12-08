@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { fetchCurrentPlan, submitChat, type ChatAction, type PlanMessage, type SavedPlanData } from './api';
 
-interface IntakeChatProps {
+interface CoachChatProps {
     token: string;
     data: SavedPlanData;
-    manual: boolean;
     onUpdate: (data: SavedPlanData) => void;
-    onManual: (manual: boolean) => void;
 }
 
 function ReplyText({ body }: { body: string }) {
@@ -46,7 +44,7 @@ function MessageBubble({ message, animate = false }: { message: PlanMessage; ani
     );
 }
 
-export default function IntakeChat({ token, data, manual, onUpdate, onManual }: IntakeChatProps) {
+export default function CoachChat({ token, data, onUpdate }: CoachChatProps) {
     const [answer, setAnswer] = useState('');
     const [sending, setSending] = useState(false);
     const [error, setError] = useState('');
@@ -57,12 +55,8 @@ export default function IntakeChat({ token, data, manual, onUpdate, onManual }: 
     const followTail = useRef(true);
     const request = useRef<AbortController | null>(null);
     const automaticStart = useRef(false);
-    const confirmed = data.profile !== null;
-    const turn = confirmed ? data.chat?.turn ?? 0 : data.intake?.turn;
-    const status = confirmed ? data.chat?.status ?? 'idle' : data.intake?.status;
-    const waiting = status !== undefined && (sending || status === 'working');
-    const serverWorking = status === 'working' || data.path?.status === 'working' || data.revision?.status === 'working';
-    const shouldPoll = serverWorking || sending;
+    const { turn, status } = data.chat;
+    const waiting = sending || status === 'working';
     const savedOutgoing = outgoing && data.messages.slice(outgoing.index)
         .some(message => message.role === 'learner' && message.body === outgoing.body);
 
@@ -88,14 +82,14 @@ export default function IntakeChat({ token, data, manual, onUpdate, onManual }: 
         setSending(true);
         setError('');
         try {
-            const response = await submitChat(token, confirmed, action, controller.signal);
-            if (!response.ok && response.status !== 409) throw new Error('Intake request failed');
+            const response = await submitChat(token, action, controller.signal);
+            if (!response.ok && response.status !== 409) throw new Error('Chat request failed');
             const saved = await response.json() as SavedPlanData;
             if (controller.signal.aborted) return;
             onUpdate(saved);
             if ('message' in action) {
                 const lastLearner = saved.messages.findLast(message => message.role === 'learner');
-                const savedTurn = saved.chat?.turn ?? saved.intake?.turn ?? 0;
+                const savedTurn = saved.chat.turn;
                 if (response.ok || (savedTurn > action.turn && lastLearner?.body === action.message)) {
                     setAnswer('');
                 } else {
@@ -111,7 +105,7 @@ export default function IntakeChat({ token, data, manual, onUpdate, onManual }: 
                 setOutgoing(null);
             }
         }
-    }, [confirmed, token, onUpdate]);
+    }, [token, onUpdate]);
 
     const refresh = useCallback(async (signal: AbortSignal) => {
         const response = await fetchCurrentPlan(token, signal);
@@ -120,8 +114,8 @@ export default function IntakeChat({ token, data, manual, onUpdate, onManual }: 
         if (!signal.aborted) {
             onUpdate(saved);
             const lastLearner = saved.messages.findLast(message => message.role === 'learner');
-            const savedTurn = saved.chat?.turn ?? saved.intake?.turn ?? 0;
-            if (turn !== undefined && savedTurn > turn && lastLearner?.body === answer.trim()) {
+            const savedTurn = saved.chat.turn;
+            if (savedTurn > turn && lastLearner?.body === answer.trim()) {
                 setAnswer('');
             }
             setError('');
@@ -129,14 +123,14 @@ export default function IntakeChat({ token, data, manual, onUpdate, onManual }: 
     }, [answer, token, turn, onUpdate]);
 
     useEffect(() => {
-        if (status === 'ready' && turn !== undefined && !automaticStart.current) {
+        if (status === 'ready' && !automaticStart.current) {
             automaticStart.current = true;
             void send({ action: 'start', turn });
         }
     }, [status, turn, send]);
 
     useEffect(() => {
-        if (!shouldPoll) return;
+        if (!waiting) return;
         const controller = new AbortController();
         let timer: ReturnType<typeof setTimeout>;
         async function poll() {
@@ -152,7 +146,7 @@ export default function IntakeChat({ token, data, manual, onUpdate, onManual }: 
             controller.abort();
             clearTimeout(timer);
         };
-    }, [refresh, shouldPoll]);
+    }, [refresh, waiting]);
 
     async function checkConversation() {
         if (request.current) return;
@@ -174,11 +168,11 @@ export default function IntakeChat({ token, data, manual, onUpdate, onManual }: 
     function sendMessage(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         const message = answer.trim();
-        if (!message || turn === undefined || waiting || request.current) return;
+        if (!message || status !== 'idle' || waiting || request.current) return;
         followTail.current = true;
         if (viewport.current) viewport.current.scrollTop = viewport.current.scrollHeight;
         setOutgoing({ body: message, index: data.messages.length });
-        void send({ action: confirmed ? 'message' : 'answer', turn, message });
+        void send({ action: 'message', turn, message });
     }
 
     return (
@@ -210,48 +204,36 @@ export default function IntakeChat({ token, data, manual, onUpdate, onManual }: 
                             <span className="coach-typing-dot" />
                         </span>
                     </div>}
-                    {status && error && (
+                    {error && (
                         <div className="space-y-2">
                             <p role="alert" className="text-danger">{error}</p>
                             <button type="button" className="text-link" disabled={sending} onClick={() => void checkConversation()}>Check conversation</button>
                         </div>
                     )}
-                    {status === 'failed' && turn !== undefined && !sending && (
+                    {status === 'failed' && !sending && (
                         <div className="space-y-2">
                             <p role="alert" className="text-danger">The assistant couldn’t respond. Your message is saved, and you can retry it.</p>
-                            {data.path?.status === 'ready' && !data.path.readOnly && (
+                            {data.path && (
                                 <p className="text-sm text-muted">You can still work through your saved exercises.</p>
                             )}
                             <button type="button" className="text-link" onClick={() => void send({ action: 'retry', turn })}>Retry assistant</button>
                         </div>
                     )}
-                    {status === 'ready' && turn !== undefined && !waiting && !error && (
-                        <button type="button" className="text-link" onClick={() => void send({ action: 'start', turn })}>Start assistant</button>
-                    )}
-                    {!confirmed && status && status !== 'draft' && !manual && (
-                        <button type="button" className="text-link" onClick={() => onManual(true)}>Enter profile manually</button>
-                    )}
-                    {status === 'draft' && manual && (
-                        <button type="button" className="text-link" onClick={() => onManual(false)}>Replace manual draft with assistant draft</button>
-                    )}
-                    {!confirmed && (manual || status === 'draft') && (
-                        <button type="button" className="text-link"
-                            onClick={() => document.getElementById('profile-heading')?.focus()}>
-                            {manual ? 'Go to skill profile' : 'Review profile draft'}
-                        </button>
+                    {status === 'ready' && automaticStart.current && !waiting && (
+                        <button type="button" className="text-link" onClick={() => void send({ action: 'start', turn })}>Retry assistant</button>
                     )}
                 </div>
             </div>
-            {(status === 'question' || confirmed || outgoing) && (
+            {(status === 'idle' || outgoing) && (
                 <form className="shrink-0 space-y-2 border-t border-line px-4 py-3 sm:px-5" onSubmit={sendMessage}>
-                    <label htmlFor="chat-reply" className="block text-sm font-medium">{confirmed ? 'Message the assistant' : 'Reply to the assistant'}</label>
+                    <label htmlFor="chat-reply" className="block text-sm font-medium">Message the assistant</label>
                     <div className="flex items-end gap-2">
                         <textarea id="chat-reply" rows={2} value={outgoing ? '' : answer} readOnly={waiting}
                             onChange={event => setAnswer(event.target.value)}
-                            placeholder={confirmed ? 'Ask about skills, exercises, or pacing' : 'Reply or ask to continue as is'}
+                            placeholder="Ask about skills, exercises, or pacing"
                             className="form-control max-h-28 min-w-0 resize-y text-sm" />
                         <button disabled={waiting || !answer.trim()} className="button-primary shrink-0"
-                            aria-label={confirmed ? 'Send message' : 'Send reply'}>Send</button>
+                            aria-label="Send message">Send</button>
                     </div>
                 </form>
             )}

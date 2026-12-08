@@ -1,9 +1,3 @@
-# Saved plan skill profile
+# Saved profile
 
-[`SavedPlan.tsx`](../pages/SavedPlan.tsx) mounts the profile panel inside the plan's fragment-keyed conversation. It passes the public catalog from Inertia and the confirmed snapshot or the saved assistant draft from the bearer read. **Enter profile manually** uses the opening message as its goal. The panel and its draft are recreated when the fragment changes.
-
-[`ProfilePanel.tsx`](ProfilePanel.tsx) receives the confirmed snapshot from the saved-plan page and owns the edit draft and in-flight request. Reviewing a profile reflects updates returned from chat. An open manual draft keeps its original version so a stale save follows the existing conflict flow. Changing plans aborts the browser request. If the write already committed, reopening that plan reads the saved result.
-
-[`ProfileForm.tsx`](ProfileForm.tsx) owns skill-row focus and suggestions. It labels assumed skill levels in assistant drafts. A draft can preserve unknown prior skills if the learner explicitly asked intake to continue. The panel sends the ordered profile fields and omits row keys and assumption labels. Suggestions stay in place while the learner moves to another form control so a click cannot shift onto a different target. The server validates catalog identity and supplies the saved display names and validation messages. [`types.ts`](types.ts) describes the draft and API shapes.
-
-See the [intake UI](../intake/README.md), [Rust HTTP contract](../../../src/README.md#http-contract), and [browser acceptance checks](../../../docs/03-skill-profile/03-confirm-and-edit-profiles-in-the-browser.md#browser-acceptance). [D5](../../../.worklog/README.md#d5-store-one-confirmed-profile-per-plan) and [D6](../../../.worklog/README.md#d6-confirm-chat-intake-before-handing-off-to-planning) record the confirmation and intake decisions.
+[`ProfileSummary.tsx`](ProfileSummary.tsx) shows the goal, experience, and skill levels in a compact overview beside path progress. The learner updates profile facts through the [coaching conversation](../chat/README.md). The [Rust profile service](../../../src/README.md#plan-and-coaching-services) and the planner save changes with the corresponding analysis and path.

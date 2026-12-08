@@ -4,18 +4,11 @@ import type { GoalDetails, GoalSummary, SavedGoal } from './goalHistory';
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
 function status(summary: GoalSummary): [label: string, classes: string] {
-    const { path, goal } = summary;
-    if (path?.readOnly) return ['Path needs updating', 'bg-caution-soft text-caution'];
-    if (path?.status === 'working') return ['Building path', 'bg-brand-soft text-brand'];
-    if (path?.status === 'failed') return ['Path needs a retry', 'bg-caution-soft text-caution'];
-    if (path?.status === 'ready') {
-        return path.progress.remaining === 0
-            ? ['Complete', 'bg-success-soft text-success']
-            : ['In progress', 'bg-brand-soft text-brand'];
-    }
-    return goal.hasProfile
-        ? ['Ready to plan', 'bg-brand-soft text-brand']
-        : ['Setting up', 'bg-caution-soft text-caution'];
+    const { path } = summary;
+    if (!path) return ['Setting up', 'bg-caution-soft text-caution'];
+    return path.progress.remaining === 0
+        ? ['Complete', 'bg-success-soft text-success']
+        : ['In progress', 'bg-brand-soft text-brand'];
 }
 
 function minutesLabel(minutes: number) {
@@ -26,10 +19,9 @@ function minutesLabel(minutes: number) {
 }
 
 function TaskProgress({ path }: { path: NonNullable<GoalSummary['path']> }) {
-    const { completed, alreadyKnown, remaining } = path.progress;
-    const total = completed + alreadyKnown + remaining;
-    const addressed = completed + alreadyKnown;
-    const percentage = total === 0 || remaining === 0 ? 100 : Math.min(99, Math.round(addressed / total * 100));
+    const { completed, remaining } = path.progress;
+    const total = completed + remaining;
+    const percentage = total === 0 || remaining === 0 ? 100 : Math.min(99, Math.round(completed / total * 100));
     const progressLabel = useId();
 
     if (total === 0) {
@@ -39,20 +31,16 @@ function TaskProgress({ path }: { path: NonNullable<GoalSummary['path']> }) {
     return (
         <div className="space-y-2.5">
             <div className="flex items-baseline justify-between gap-3 text-sm">
-                <p id={progressLabel} className="font-semibold">{addressed} of {total} tasks addressed</p>
+                <p id={progressLabel} className="font-semibold">{completed} of {total} tasks completed</p>
                 <p className="font-semibold text-brand tabular-nums">{percentage}%</p>
             </div>
             <progress
                 className={'goal-progress ' + (remaining === 0 ? 'text-success' : '')}
                 aria-labelledby={progressLabel}
-                value={addressed}
+                value={completed}
                 max={total}
             />
-            <p className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted">
-                <span>{completed} done</span>
-                <span>{alreadyKnown} already known</span>
-                {remaining > 0 && <span>{minutesLabel(path.remainingMinutes)} left</span>}
-            </p>
+            {remaining > 0 && <p className="text-sm text-muted">{minutesLabel(path.remainingMinutes)} left</p>}
         </div>
     );
 }
@@ -75,15 +63,8 @@ export default function GoalCard({ saved, details }: { saved: SavedGoal; details
                 {created && <time className="text-sm text-muted" dateTime={created.toISOString()}>Created {dateFormat.format(created)}</time>}
             </div>
             <h3 id={titleId} className="section-title wrap-anywhere">{summary?.goal.title ?? saved.goal}</h3>
-            {path?.status === 'ready' && <TaskProgress path={path} />}
-            {summary && path?.status !== 'ready' && (
-                <p className="text-sm text-muted">
-                    {path?.status === 'working' ? 'Exercises are being generated.'
-                        : path?.status === 'failed' ? 'Open the plan to retry generation.'
-                        : summary.goal.hasProfile ? 'Ask the assistant to find the skills you need.'
-                          : 'Confirm your skill profile to start planning.'}
-                </p>
-            )}
+            {path && <TaskProgress path={path} />}
+            {summary && !path && <p className="text-sm text-muted">Continue the conversation to build your path.</p>}
             {path?.nextTask && (
                 <p className="rounded-control bg-brand-soft px-3 py-2 text-sm wrap-anywhere text-ink">
                     <span className="font-semibold text-brand">Next task</span> · {path.nextTask}

@@ -115,34 +115,25 @@ Browser UI built with Laravel Rust, React with Inertia, PostgreSQL, and Docker C
 
 ### D11. Generate the first path automatically and retain saved exercises
 
-- **When:** Day 3
-- **Area:** Learning-path lifecycle
-- **Context:** A saved gap analysis needs an exercise path. Later analysis may change while the learner still relies on the exercises already saved.
+- **When:** Day 3 **Area:** Learning-path lifecycle **Context:** A saved gap analysis needs an exercise path. Later analysis may change while the learner still relies on the exercises already saved.
 - **Options considered:** Generate from the first saved analysis or wait for another chat request. Replace an existing path on reevaluation or retain it for the later revision flow.
-- **Choice:** Generate automatically from a current saved analysis. Finish a covered goal with an empty path and no model call. Preserve a saved path and flag it when the analysis or profile changes.
-- **Why:** The learner gets exercises without another action. Separately saving the analysis keeps it available when generation fails. A later analysis cannot silently replace saved work.
+- **Choice:** Generate automatically from a current saved analysis. Finish a covered goal with an empty path and no model call. Preserve a saved path and flag it when the analysis or profile changes. **Why:** The learner gets exercises without another action. Separately saving the analysis keeps it available when generation fails. A later analysis cannot silently replace saved work.
 - **Agent's role:** The participant chose automatic generation and asked to keep the saved path visible.
 - **Commits:** `805c427`. **Looking back:** Live FastAPI chat created the first path automatically. Correcting Python experience updated the gaps and kept the exercises visible with their original IDs and an older-analysis notice.
 
 ### D12. Validate dependencies and assign task identities on the server
 
-- **When:** Day 3
-- **Area:** Path validation and persistence
-- **Context:** Model proposals may arrive out of order, have invalid prerequisites, or omit a gap. Later progress needs a durable task identity.
+- **When:** Day 3 **Area:** Path validation and persistence **Context:** Model proposals may arrive out of order, have invalid prerequisites, or omit a gap. Later progress needs a durable task identity.
 - **Options considered:** Persist the model's order and IDs or validate and order tasks in Rust before assigning database IDs. Save separate tasks and prerequisites or store one encoded result.
-- **Choice:** Check full gap coverage, positive estimates, and an acyclic dependency graph. Save ordered task rows and prerequisite references together, using database-generated task IDs and the source analysis revision.
-- **Why:** Reloading restores a complete, ordered path. The task IDs and prerequisites are available for server-side progress checks in the next milestone.
+- **Choice:** Check full gap coverage, positive estimates, and an acyclic dependency graph. Save ordered task rows and prerequisite references together, using database-generated task IDs and the source analysis revision. **Why:** Reloading restores a complete, ordered path. The task IDs and prerequisites are available for server-side progress checks in the next milestone.
 - **Agent's role:** The agent designed validation and storage for the agreed generation behavior.
 - **Commits:** `805c427`. **Looking back:** Fixed replies verified coverage and dependency rejection, ordered saves, and recovery after an expired attempt. Live FastAPI and Gleam paths had observable outcomes, and reopening the FastAPI link preserved the order and next exercise.
 
 ### D13. Record final outcomes only on the current path
 
-- **When:** Day 3
-- **Area:** Task progress and path eligibility
-- **Context:** Learners need to resume practice with separate counts for completed and already-known exercises. A newer profile or analysis can supersede a path.
+- **When:** Day 3 **Area:** Task progress and path eligibility **Context:** Learners need to resume practice with separate counts for completed and already-known exercises. A newer profile or analysis can supersede a path.
 - **Options considered:** Allow outcome changes or keep the first recorded outcome. Leave superseded exercises actionable or show their progress in read-only mode.
-- **Choice:** Keep the first outcome for an eligible task. Either outcome satisfies prerequisites. Make superseded paths read-only and preserve their outcomes for the later revision flow.
-- **Why:** A repeated request cannot double-count progress or change the recorded outcome. Learners can see what they already completed while working only from the latest path.
+- **Choice:** Keep the first outcome for an eligible task. Either outcome satisfies prerequisites. Make superseded paths read-only and preserve their outcomes for the later revision flow. **Why:** A repeated request cannot double-count progress or change the recorded outcome. Learners can see what they already completed while working only from the latest path.
 - **Agent's role:** The participant chose final outcomes and read-only superseded paths. They directed that completed work carry into the future revision flow.
 - **Commits:** `326c48b`, `88d0392` (progress bar). **Looking back:** PostgreSQL tests checked replays, blocked and cross-plan writes, and read-only paths. Chromium verified both outcomes, private-window resume, completion, and preserving progress after a profile edit.
 
@@ -159,34 +150,25 @@ Browser UI built with Laravel Rust, React with Inertia, PostgreSQL, and Docker C
 
 ### D15. Recover from a real OpenAI authentication failure
 
-- **When:** Day 4
-- **Area:** Provider recovery and demo
-- **Context:** The demo needs to show how a real provider error affects an existing path.
+- **When:** Day 4 **Area:** Provider recovery and demo **Context:** The demo needs to show how a real provider error affects an existing path.
 - **Options considered:** Simulate a failure locally or change the local key and reproduce an actual OpenAI rejection.
-- **Choice:** Rehearse with an invalid key using the normal provider adapter. Offer a saved-request retry. Allow enough time on the chat route for two bounded provider calls.
-- **Why:** The same error path serves the demo and real provider failures. Learners can continue exercising on a current path while chat is unavailable.
+- **Choice:** Rehearse with an invalid key using the normal provider adapter. Offer a saved-request retry. Allow enough time on the chat route for two bounded provider calls. **Why:** The same error path serves the demo and real provider failures. Learners can continue exercising on a current path while chat is unavailable.
 - **Agent's role:** The participant rejected the initial simulation switch and directed the real invalid-key flow. The agent removed the switch and verified recovery.
 - **Commits:** `41c5006`. **Looking back:** Fixed replies exercised timeouts and malformed responses. Chromium verified a live analysis and path, recovery from a real OpenAI HTTP 401, and a successful retry that preserved progress recorded during the failure.
 
 ### D16. List saved goals in the learner's browser
 
-- **When:** Day 4
-- **Area:** Homepage and plan access
-- **Context:** Learners need to reopen their previous plans from the homepage.
+- **When:** Day 4 **Area:** Homepage and plan access **Context:** Learners need to reopen their previous plans from the homepage.
 - **Options considered:** Keep a browser history of opened links or add account ownership with a server-side index.
-- **Choice:** Replace the demo with browser-local goal history. Remember links on creation and successful opens.
-- **Why:** The server stores only link digests. Browser history retains the learner's links without exposing other learners' plans.
+- **Choice:** Replace the demo with browser-local goal history. Remember links on creation and successful opens. **Why:** The server stores only link digests. Browser history retains the learner's links without exposing other learners' plans.
 - **Agent's role:** The participant requested the goal list and removal of the scripted demo. The agent reused the plan-link flow.
 - **Commits:** `3ffb826`. **Looking back:** Chromium verified creation, renaming, and restoring persisted exercise progress from the homepage.
 
 ### D17. Give saved goals a progress dashboard and share the app theme
 
-- **When:** Day 4
-- **Area:** Dashboard, plan reads, and design system
-- **Context:** The participant asked for a friendlier homepage with creation dates and exercise progress, plus consistent application styling.
+- **When:** Day 4 **Area:** Dashboard, plan reads, and design system **Context:** The participant asked for a friendlier homepage with creation dates and exercise progress, plus consistent application styling.
 - **Options considered:** Fetch entire conversation snapshots or serve a compact bearer-scoped goal summary. Use page-specific utility colors or share semantic theme tokens and component styles.
-- **Choice:** Load a summary for each remembered plan and apply a shared palette, type scale, and control styles across pages.
-- **Why:** The summary reuses saved path progress without sending transcripts or consulting the model. Shared styles keep the dashboard and plan workflow visually consistent.
+- **Choice:** Load a summary for each remembered plan and apply a shared palette, type scale, and control styles across pages. **Why:** The summary reuses saved path progress without sending transcripts or consulting the model. Shared styles keep the dashboard and plan workflow visually consistent.
 - **Agent's role:** The agent designed the dashboard and integrated goal metadata from PostgreSQL and the learning path.
 - **Commits:** `3ffb826`. **Looking back:** Chromium verified saved totals, keyboard resume, and summary retry. Rust coverage verifies the creation timestamp and saved progress fields.
 
@@ -197,3 +179,21 @@ Browser UI built with Laravel Rust, React with Inertia, PostgreSQL, and Docker C
 - **Choice:** Use a sticky desktop chat rail and a mobile conversation shortcut. Show new learner messages immediately and progressively reveal new assistant replies from saved snapshots. **Why:** Learners can follow the active path while chatting, and reopening a plan restores the full saved conversation.
 - **Agent's role:** The agent designed the layout, scroll behavior, and reply presentation around the participant's direction. **Commits:** `88d0392`.
 - **Looking back:** Chromium verified desktop and mobile layout, intake and coaching, retry, reduced motion, and plan switching with fixed API responses. TypeScript and the production build passed.
+
+### D19. Let the coaching agent invoke learning-path tools
+
+- **When:** Day 4 **Area:** Agent orchestration and path persistence
+- **Context:** The participant wants one chatbot to collect profile facts and automatically save a profile and path when enough is known. Corrections and path changes should apply during the same turn.
+- **Options considered:** Keep confirmation and revision previews or commit automatically. Extend the Responses adapter with a custom loop, use async-openai and write the loop, or embed a Rust agent runner. Considered one shared tool and separate create and update tools.
+- **Choice:** Plan one chat orchestrator with typed tools that create or update the profile, analysis, and exercises together. Remove superseded frontend and backend flows. Use Rig for Responses tool dispatch and structured planning. See the [implementation plan](../docs/README.md).
+- **Why:** Automatic commits remove approval friction. Existing validation, version checks, and transaction rules keep the saved plan and progress consistent.
+- **Agent's role:** The participant specified DB-writing tools, then directed automatic generation and updates without confirmation or compatibility behavior. The participant selected Rig. The agent implemented a single turn claim and a transactionally saved tool result for retry. **Commits:** Pending. **Looking back:** The Rust suite verified tool recovery and progress. Live Chromium verified automatic creation, a combined profile and pace update, and progress restored at mobile width. An invalid live key produced a retryable turn. Field-level diagnostics helped isolate a contradictory initial profile, so listed skills now determine whether the profile has skills.
+
+### D20. Make exercises the source of path instructions
+
+- **When:** Day 4 **Area:** Exercise content and progress
+- **Context:** Long exercise headings and separate completion criteria made cards harder to scan. Chat repeated details already shown in the path.
+- **Options considered:** Keep a separate finish condition and already-known outcome, or give each exercise complete instructions and one completion action. Keep a chat recap or acknowledge saves briefly.
+- **Choice:** Save a short title and detailed description. Use one completion action and show prerequisite details only on blocked exercises. The coach briefly acknowledges successful generation and updates.
+- **Why:** The path already displays exercise details and progress. A single completion state simplifies the API and dependency behavior.
+- **Agent's role:** The participant directed all three changes. The agent updated the prompts, schema, API, and exercise cards. **Commits:** Pending. **Looking back:** Rust tests verified completion and blocked tasks. Live Chromium verified short acknowledgments, detailed exercise cards, and a pace update that retained completed work.

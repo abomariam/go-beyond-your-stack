@@ -3,12 +3,11 @@ use laravel::inertia::{self, Page, props};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::profiles::load_profile;
-use crate::skill_catalog;
 use crate::{
-    gaps, intake, learning_paths,
-    plans::{create_plan_with_intake, load_goal_details, load_plan_messages, resolve_plan_id},
+    coaching, learning_paths,
+    plans::{create_plan, load_goal_details, lock_plan, resolve_plan_id},
 };
+use laravel::db;
 
 pub(super) type PlanResponse = (StatusCode, Json<Value>);
 
@@ -17,20 +16,25 @@ pub async fn new_plan() -> Page {
 }
 
 pub async fn view() -> Page {
-    inertia::render("SavedPlan", props! { skillCatalog => skill_catalog::skills() })
+    inertia::render("SavedPlan", props! {})
 }
 
-pub async fn store(Json(input): Json<Value>) -> (StatusCode, Json<Value>) {
-    let opening_message = input.get("openingMessage").and_then(Value::as_str).unwrap_or("").trim();
-    if opening_message.is_empty() {
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct Opening {
+    opening_message: String,
+}
+
+pub async fn store(Json(input): Json<Value>) -> PlanResponse {
+    let input = serde_json::from_value::<Opening>(input).ok();
+    let opening = input.as_ref().map(|input| input.opening_message.trim());
+    let Some(opening_message) = opening.filter(|message| !message.is_empty() && !message.contains('\0')) else {
         return (
             StatusCode::UNPROCESSABLE_ENTITY,
             Json(json!({ "errors": { "openingMessage": "Enter a goal to start your plan." } })),
         );
-    }
-
-    let start_intake = input.get("startIntake").and_then(Value::as_bool).unwrap_or(false);
-    match create_plan_with_intake(opening_message, start_intake).await {
+    };
+    match create_plan(opening_message).await {
         Ok(token) => (
             StatusCode::CREATED,
             Json(json!({ "planUrl": format!("/plans/view#{token}") })),
@@ -52,38 +56,17 @@ pub async fn summary(headers: HeaderMap) -> PlanResponse {
         Ok(plan_id) => plan_id,
         Err(response) => return response,
     };
-    let Ok(goal) = load_goal_details(plan_id).await else {
-        return storage_error();
-    };
-    match learning_paths::load(plan_id).await {
-        Ok(path) => (
-            StatusCode::OK,
-            Json(json!({ "goal": goal, "path": path.map(|path| path.into_summary()) })),
-        ),
+    let data = db::transaction(async |tx| {
+        lock_plan(tx, plan_id).await?;
+        let goal = load_goal_details(tx, plan_id).await?;
+        let path = learning_paths::load(tx, plan_id).await?.map(|path| path.into_summary());
+        Ok(json!({ "goal": goal, "path": path }))
+    })
+    .await;
+    match data {
+        Ok(data) => (StatusCode::OK, Json(data)),
         Err(_) => storage_error(),
     }
-}
-
-pub async fn submit_intake(headers: HeaderMap, Json(input): Json<Value>) -> PlanResponse {
-    let plan_id = match current_plan_id(&headers).await {
-        Ok(plan_id) => plan_id,
-        Err(response) => return response,
-    };
-    let action = serde_json::from_value::<intake::Action>(input)
-        .ok()
-        .filter(intake::Action::valid);
-    let Some(action) = action else {
-        return (
-            StatusCode::UNPROCESSABLE_ENTITY,
-            Json(json!({ "message": "Enter a valid reply or retry the latest message." })),
-        );
-    };
-    let status = match intake::submit(plan_id, action).await {
-        Ok(true) => StatusCode::OK,
-        Ok(false) => StatusCode::CONFLICT,
-        Err(_) => return storage_error(),
-    };
-    current_data(plan_id, status).await
 }
 
 pub async fn submit_chat(headers: HeaderMap, Json(input): Json<Value>) -> PlanResponse {
@@ -91,29 +74,16 @@ pub async fn submit_chat(headers: HeaderMap, Json(input): Json<Value>) -> PlanRe
         Ok(plan_id) => plan_id,
         Err(response) => return response,
     };
-    let Some(action) = serde_json::from_value::<gaps::Action>(input)
+    let Some(action) = serde_json::from_value::<coaching::Action>(input)
         .ok()
-        .filter(gaps::Action::valid)
+        .filter(coaching::Action::valid)
     else {
         return (
             StatusCode::UNPROCESSABLE_ENTITY,
             Json(json!({ "message": "Enter a valid message or retry the last message." })),
         );
     };
-    let status = match gaps::submit(plan_id, action).await {
-        Ok(true) => StatusCode::OK,
-        Ok(false) => StatusCode::CONFLICT,
-        Err(_) => return storage_error(),
-    };
-    current_data(plan_id, status).await
-}
-
-pub async fn retry_path(headers: HeaderMap) -> PlanResponse {
-    let plan_id = match current_plan_id(&headers).await {
-        Ok(plan_id) => plan_id,
-        Err(response) => return response,
-    };
-    let status = match learning_paths::generate(plan_id, learning_paths::Trigger::Retry).await {
+    let status = match coaching::submit(plan_id, action).await {
         Ok(true) => StatusCode::OK,
         Ok(false) => StatusCode::CONFLICT,
         Err(_) => return storage_error(),
@@ -125,30 +95,28 @@ pub async fn retry_path(headers: HeaderMap) -> PlanResponse {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct ProgressInput {
     task_id: String,
-    outcome: learning_paths::Outcome,
 }
 
 pub async fn save_progress(headers: HeaderMap, Json(input): Json<Value>) -> PlanResponse {
-    use learning_paths::OutcomeResult;
+    use learning_paths::CompletionResult;
 
     let plan_id = match current_plan_id(&headers).await {
         Ok(plan_id) => plan_id,
         Err(response) => return response,
     };
     let input = serde_json::from_value::<ProgressInput>(input).ok();
-    let progress = input.and_then(|input| positive_id(&input.task_id).map(|id| (id, input.outcome)));
-    let Some((task_id, outcome)) = progress else {
+    let Some(task_id) = input.and_then(|input| positive_id(&input.task_id)) else {
         return (
             StatusCode::UNPROCESSABLE_ENTITY,
-            Json(json!({ "message": "Choose a saved exercise and a valid outcome." })),
+            Json(json!({ "message": "Choose a saved exercise." })),
         );
     };
-    let reason = match learning_paths::record_outcome(plan_id, task_id, outcome).await {
-        Ok(OutcomeResult::Saved) => return current_data(plan_id, StatusCode::OK).await,
-        Ok(OutcomeResult::Missing) => return (StatusCode::NOT_FOUND, Json(json!({"message": "Exercise not found."}))),
-        Ok(OutcomeResult::ReadOnly) => "This path uses an earlier analysis or profile and is read-only.",
-        Ok(OutcomeResult::Blocked) => "Finish the prerequisite exercises first.",
-        Ok(OutcomeResult::AlreadyRecorded) => "This exercise already has a recorded outcome.",
+    let reason = match learning_paths::complete(plan_id, task_id).await {
+        Ok(CompletionResult::Saved) => return current_data(plan_id, StatusCode::OK).await,
+        Ok(CompletionResult::Missing) => {
+            return (StatusCode::NOT_FOUND, Json(json!({"message": "Exercise not found."})));
+        }
+        Ok(CompletionResult::Blocked) => "Finish the prerequisite exercises first.",
         Err(_) => return storage_error(),
     };
     let (status, Json(mut data)) = current_data(plan_id, StatusCode::CONFLICT).await;
@@ -156,55 +124,6 @@ pub async fn save_progress(headers: HeaderMap, Json(input): Json<Value>) -> Plan
         data["progressError"] = json!(reason);
     }
     (status, Json(data))
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum RevisionAction {
-    Accept,
-    Decline,
-    Retry,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct RevisionInput {
-    proposal_id: String,
-    action: RevisionAction,
-}
-
-pub async fn update_revision(headers: HeaderMap, Json(input): Json<Value>) -> PlanResponse {
-    use learning_paths::revision::{self, Decision, DecisionResult};
-
-    let plan_id = match current_plan_id(&headers).await {
-        Ok(plan_id) => plan_id,
-        Err(response) => return response,
-    };
-    let action = serde_json::from_value::<RevisionInput>(input)
-        .ok()
-        .and_then(|input| positive_id(&input.proposal_id).map(|id| (id, input.action)));
-    let Some((id, action)) = action else {
-        return (
-            StatusCode::UNPROCESSABLE_ENTITY,
-            Json(json!({"message": "Choose a revision and a valid action."})),
-        );
-    };
-    let result = match action {
-        RevisionAction::Accept => revision::decide(plan_id, id, Decision::Accept).await,
-        RevisionAction::Decline => revision::decide(plan_id, id, Decision::Decline).await,
-        RevisionAction::Retry => revision::retry(plan_id, id).await.map(|started| {
-            if started {
-                DecisionResult::Saved
-            } else {
-                DecisionResult::Conflict
-            }
-        }),
-    };
-    match result {
-        Ok(DecisionResult::Saved) => current_data(plan_id, StatusCode::OK).await,
-        Ok(DecisionResult::Missing | DecisionResult::Conflict) => current_data(plan_id, StatusCode::CONFLICT).await,
-        Err(_) => storage_error(),
-    }
 }
 
 fn positive_id(value: &str) -> Option<i64> {
@@ -215,64 +134,10 @@ fn positive_id(value: &str) -> Option<i64> {
 }
 
 async fn current_data(plan_id: i64, status: StatusCode) -> PlanResponse {
-    let Ok(profile) = load_profile(plan_id).await else {
-        return storage_error();
-    };
-    if let Some(mut profile) = profile {
-        let Ok(workspace) = gaps::load_workspace(plan_id).await else {
-            return storage_error();
-        };
-        if workspace.profile_version != profile.version {
-            let Ok(Some(latest)) = load_profile(plan_id).await else {
-                return storage_error();
-            };
-            profile = latest;
-        }
-        let mut data = json!({ "messages": workspace.messages, "profile": profile });
-        if let Some(chat) = workspace.chat {
-            data["chat"] = json!(chat);
-        }
-        if let Some(analysis) = workspace.analysis {
-            data["analysis"] = json!(analysis);
-        }
-        let path = match learning_paths::load(plan_id).await {
-            Ok(path) => path,
-            Err(_) => return storage_error(),
-        };
-        if let Some(path) = path {
-            use learning_paths::revision;
-            data["path"] = json!(path);
-            match revision::load(plan_id).await {
-                Ok(Some(proposal)) => data["revision"] = json!(proposal),
-                Ok(None) => {}
-                Err(_) => return storage_error(),
-            }
-            let (Ok(history), Ok(completed)) = (
-                revision::history(plan_id).await,
-                revision::carried_completed(plan_id).await,
-            ) else {
-                return storage_error();
-            };
-            if !history.is_empty() {
-                data["pathHistory"] = json!(history);
-            }
-            if !completed.is_empty() {
-                data["carriedCompleted"] = json!(completed);
-            }
-        }
-        return (status, Json(data));
+    match coaching::workspace(plan_id).await {
+        Ok(data) => (status, Json(json!(data))),
+        Err(_) => storage_error(),
     }
-    let Ok(intake) = intake::load(plan_id).await else {
-        return storage_error();
-    };
-    let Ok(messages) = load_plan_messages(plan_id).await else {
-        return storage_error();
-    };
-    let mut data = json!({ "messages": messages, "profile": profile });
-    if let Some(intake) = intake {
-        data["intake"] = json!(intake);
-    }
-    (status, Json(data))
 }
 
 pub(super) async fn current_plan_id(headers: &HeaderMap) -> Result<i64, PlanResponse> {

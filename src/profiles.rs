@@ -4,9 +4,7 @@ use laravel::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::plans::lock_plan;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum SkillLevel {
     Beginner,
@@ -48,9 +46,9 @@ pub struct ProfileInput {
     pub skills: Vec<ProfileSkill>,
 }
 
-#[derive(Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ConfirmedProfile {
+pub struct SavedProfile {
     pub version: i32,
     no_prior_skills: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -59,8 +57,8 @@ pub struct ConfirmedProfile {
     pub profile: ProfileInput,
 }
 
-impl ConfirmedProfile {
-    fn new(version: i32, profile: ProfileInput, prior_skills_unknown: bool) -> Self {
+impl SavedProfile {
+    pub(crate) fn new(version: i32, profile: ProfileInput, prior_skills_unknown: bool) -> Self {
         Self {
             version,
             no_prior_skills: profile.skills.is_empty() && !prior_skills_unknown,
@@ -68,12 +66,6 @@ impl ConfirmedProfile {
             profile,
         }
     }
-}
-
-#[derive(Debug, PartialEq, Eq)]
-pub enum SaveProfileOutcome {
-    Saved(ConfirmedProfile),
-    Conflict,
 }
 
 #[derive(db::FromRow)]
@@ -87,8 +79,9 @@ struct ProfileRow {
     level: Option<String>,
 }
 
-pub async fn load_profile(plan_id: i64) -> laravel::Result<Option<ConfirmedProfile>> {
+pub(crate) async fn load_profile(tx: &mut AnyTransaction<'_>, plan_id: i64) -> laravel::Result<Option<SavedProfile>> {
     let rows = db::query!(
+        tx,
         "SELECT p.goal, p.experience, p.version, p.prior_skills_unknown, s.catalog_id, s.name, s.level
          FROM plan_profiles AS p
          LEFT JOIN plan_profile_skills AS s ON s.plan_id = p.plan_id
@@ -121,7 +114,7 @@ pub async fn load_profile(plan_id: i64) -> laravel::Result<Option<ConfirmedProfi
         }
     }
 
-    Ok(Some(ConfirmedProfile::new(
+    Ok(Some(SavedProfile::new(
         version,
         ProfileInput {
             goal,
@@ -130,33 +123,6 @@ pub async fn load_profile(plan_id: i64) -> laravel::Result<Option<ConfirmedProfi
         },
         prior_skills_unknown,
     )))
-}
-
-/// Replace the profile and its ordered skills in one version-checked transaction.
-pub async fn save_profile(
-    plan_id: i64,
-    expected_version: Option<i32>,
-    input: ProfileInput,
-) -> laravel::Result<SaveProfileOutcome> {
-    save_profile_with_prior_skills(plan_id, expected_version, input, false).await
-}
-
-pub(crate) async fn save_profile_with_prior_skills(
-    plan_id: i64,
-    expected_version: Option<i32>,
-    input: ProfileInput,
-    prior_skills_unknown: bool,
-) -> laravel::Result<SaveProfileOutcome> {
-    let version = db::transaction(async |tx| {
-        lock_plan(tx, plan_id).await?;
-        write_profile(tx, plan_id, expected_version, &input, prior_skills_unknown).await
-    })
-    .await?;
-
-    Ok(match version {
-        Some(version) => SaveProfileOutcome::Saved(ConfirmedProfile::new(version, input, prior_skills_unknown)),
-        None => SaveProfileOutcome::Conflict,
-    })
 }
 
 pub(crate) async fn write_profile(

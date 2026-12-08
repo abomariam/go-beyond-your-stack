@@ -1,0 +1,11 @@
+# Coaching
+
+One Rig runner handles the opening message, subsequent messages, and retry. [`mod.rs`](mod.rs) exposes the generate tool before the first save and the update tool after it. The app supplies plan context to the tool instance. The model sends profile facts or a correction, and corrections must cite the current learner message. Tool results return the committed revision and whether the profile changed. The assistant acknowledges the save briefly. The workspace displays the exercises and progress.
+
+[`planner.rs`](planner.rs) uses Rig's native structured Responses output. It receives the effective profile, relevant skill catalog, latest request, and current path when present. It returns requirements when reassessing and a complete exercise proposal with short titles, detailed descriptions, and prerequisite links. Rust resolves catalog IDs, computes coverage, and validates exercises. Both agent and planner request `store: false`. The runner uses strict tool arguments and treats a failed tool result as a retryable turn.
+
+[`storage.rs`](storage.rs) stores the learner message before calling the provider. The tool checks its turn claim and captured path and progress versions under the plan lock before committing profile, analysis, path, and the tool result. Calls to the provider run outside those transactions. The result lets retry recover the final reply after a successful commit. A planning failure leaves the saved path available for progress.
+
+The server distinguishes validation failures, planner failures, and database write failures when a tool is rejected. Validation warnings use fixed reason strings. Failed tool calls log a redacted response shape with field presence, known flags, skill count, or JSON error position. Listed skills determine whether a profile has skills. The absence flag distinguishes explicit absence from an unknown starting point when the list is empty. Database warnings include the error type and SQLSTATE when available. The browser keeps the saved message and offers a retry.
+
+See [D19](../../.worklog/README.md#d19-let-the-coaching-agent-invoke-learning-path-tools), [D20](../../.worklog/README.md#d20-make-exercises-the-source-of-path-instructions), the [HTTP contract](../README.md#http-contract), and the [database contract](../../database/README.md).

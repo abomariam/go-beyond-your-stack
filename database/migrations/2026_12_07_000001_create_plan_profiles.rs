@@ -7,6 +7,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             plan_id BIGINT PRIMARY KEY REFERENCES plans(id),
             goal TEXT NOT NULL CHECK (goal ~ '[^[:space:]]'),
             experience TEXT,
+            prior_skills_unknown BOOLEAN NOT NULL,
             version INTEGER NOT NULL CHECK (version > 0)
         )"
     )

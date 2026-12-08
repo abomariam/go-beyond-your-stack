@@ -17,16 +17,15 @@ pub struct PlanMessage {
 pub(crate) struct GoalDetails {
     title: String,
     created_at: i64,
-    has_profile: bool,
 }
 
-pub(crate) async fn load_goal_details(plan_id: i64) -> laravel::Result<GoalDetails> {
+pub(crate) async fn load_goal_details(tx: &mut db::AnyTransaction<'_>, plan_id: i64) -> laravel::Result<GoalDetails> {
     db::query!(
+        tx,
         "SELECT COALESCE(profile.goal, (
                     SELECT body FROM plan_messages WHERE plan_id = p.id ORDER BY id LIMIT 1
                 )) AS title,
-                CAST(EXTRACT(EPOCH FROM p.created_at) * 1000 AS BIGINT) AS created_at,
-                profile.plan_id IS NOT NULL AS has_profile
+                CAST(EXTRACT(EPOCH FROM p.created_at) * 1000 AS BIGINT) AS created_at
          FROM plans p
          LEFT JOIN plan_profiles profile ON profile.plan_id = p.id
          WHERE p.id = {plan_id}"
@@ -44,10 +43,6 @@ fn token_digest(token: &str) -> String {
 
 /// Return the bearer token once the plan and its opening learner message are committed.
 pub async fn create_plan(opening_message: &str) -> laravel::Result<String> {
-    create_plan_with_intake(opening_message, false).await
-}
-
-pub(crate) async fn create_plan_with_intake(opening_message: &str, start_intake: bool) -> laravel::Result<String> {
     let mut rng = StdRng::try_from_rng(&mut SysRng).map_err(|_| Error::msg("Plan token generation failed"))?;
     let token = Alphanumeric.sample_string(&mut rng, TOKEN_LENGTH);
     let digest = token_digest(&token);
@@ -63,11 +58,9 @@ pub(crate) async fn create_plan_with_intake(opening_message: &str, start_intake:
         )
         .insert()
         .await?;
-        if start_intake {
-            db::query!(tx, "INSERT INTO plan_intakes (plan_id) VALUES ({plan_id})")
-                .insert()
-                .await?;
-        }
+        db::query!(tx, "INSERT INTO plan_chat (plan_id) VALUES ({plan_id})")
+            .insert()
+            .await?;
         Ok(())
     })
     .await?;
@@ -83,12 +76,22 @@ pub(crate) async fn lock_plan(tx: &mut db::AnyTransaction<'_>, plan_id: i64) -> 
     Ok(())
 }
 
+pub(crate) async fn touch(tx: &mut db::AnyTransaction<'_>, plan_id: i64) -> laravel::Result<()> {
+    db::query!(
+        tx,
+        "UPDATE plans SET snapshot_version = snapshot_version + 1 WHERE id = {plan_id}"
+    )
+    .update()
+    .await?;
+    Ok(())
+}
+
 /// Return the transcript in insertion order, or None for an invalid or unissued token.
 pub async fn load_messages(token: &str) -> laravel::Result<Option<Vec<PlanMessage>>> {
     let Some(plan_id) = resolve_plan_id(token).await? else {
         return Ok(None);
     };
-    Ok(Some(load_plan_messages(plan_id).await?))
+    db::transaction(async |tx| Ok(Some(load_plan_messages(tx, plan_id).await?))).await
 }
 
 pub async fn resolve_plan_id(token: &str) -> laravel::Result<Option<i64>> {
@@ -102,8 +105,14 @@ pub async fn resolve_plan_id(token: &str) -> laravel::Result<Option<i64>> {
         .await
 }
 
-pub(crate) async fn load_plan_messages(plan_id: i64) -> laravel::Result<Vec<PlanMessage>> {
-    db::query!("SELECT role, body FROM plan_messages WHERE plan_id = {plan_id} ORDER BY id ASC")
-        .select_as::<PlanMessage>()
-        .await
+pub(crate) async fn load_plan_messages(
+    tx: &mut db::AnyTransaction<'_>,
+    plan_id: i64,
+) -> laravel::Result<Vec<PlanMessage>> {
+    db::query!(
+        tx,
+        "SELECT role, body FROM plan_messages WHERE plan_id = {plan_id} ORDER BY id ASC"
+    )
+    .select_as::<PlanMessage>()
+    .await
 }
