@@ -195,5 +195,5 @@ git log --grep="Decision: D1" --oneline && git log --oneline -- .worklog/README.
 - **Choice:** Rehearse with an invalid key using the normal provider adapter. Offer a saved-request retry. Allow enough time on the chat route for two bounded provider calls.
 - **Why:** The same error path serves the demo and real provider failures. Learners can continue exercising on a current path while chat is unavailable.
 - **Agent's role:** The participant rejected the initial simulation switch and directed the real invalid-key flow. The agent removed the switch and verified recovery.
-- **Commits:** Pending.
+- **Commits:** `41c5006`.
 - **Looking back:** Fixed replies exercised timeouts and malformed responses. Chromium verified a live analysis and path, recovery from a real OpenAI HTTP 401, and a successful retry that preserved progress recorded during the failure.
