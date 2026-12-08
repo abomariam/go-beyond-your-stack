@@ -19,22 +19,30 @@ const taskLabels = {
     already_known: ['Already known', 'bg-success-soft text-success'],
 };
 
-function PathProgress({ progress, onJump }: { progress: LearningPath['progress']; onJump?: () => void }) {
-    const { completed, alreadyKnown, remaining } = progress;
+function PathProgress({ path, onJump }: { path: LearningPath; onJump?: () => void }) {
+    const { completed, alreadyKnown, remaining } = path.progress;
     const addressed = completed + alreadyKnown;
     const total = addressed + remaining;
+    let totalMinutes = 0;
+    let coveredMinutes = 0;
+    for (const task of path.tasks) {
+        totalMinutes += task.estimatedMinutes;
+        if (task.status !== 'remaining') coveredMinutes += task.estimatedMinutes;
+    }
 
     return (
         <div className="space-y-3 rounded-control bg-canvas p-4">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
                 <h3 className="font-semibold">{remaining === 0 ? 'Path finished' : 'Path progress'}</h3>
-                <p className="font-semibold text-brand tabular-nums">{addressed} of {total} exercises addressed</p>
+                <p className="font-semibold text-brand tabular-nums">{coveredMinutes} of {totalMinutes} estimated min covered</p>
             </div>
             <progress className={`goal-progress ${remaining === 0 ? 'text-success' : ''}`}
-                aria-label="Exercises addressed" value={addressed} max={total} />
-            <p role="status" className="text-sm text-muted">
-                {completed} completed, {alreadyKnown} already known, {remaining} remaining
-            </p>
+                aria-label="Estimated minutes covered" value={coveredMinutes} max={totalMinutes}
+                aria-valuetext={`${coveredMinutes} of ${totalMinutes} estimated minutes covered`} />
+            <div role="status" className="space-y-1 text-sm">
+                <p className="font-medium">{addressed} of {total} exercises addressed</p>
+                <p className="text-muted">{completed} completed, {alreadyKnown} already known, {remaining} remaining</p>
+            </div>
             {onJump && (
                 <button type="button" className="text-link text-sm" onClick={onJump}>
                     Jump to next exercise
@@ -105,7 +113,7 @@ export default function SavedLearningPath({ token, data, onUpdate }: SavedLearni
                         </p>
                     )}
                     {path.tasks.length > 0
-                        ? <PathProgress progress={path.progress}
+                        ? <PathProgress path={path}
                             onJump={!stale && path.nextTaskId ? () => nextExercise.current?.focus() : undefined} />
                         : <p className="text-muted">Your profile met every requirement in this analysis, so no exercises are needed.</p>}
                 </>}

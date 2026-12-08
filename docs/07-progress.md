@@ -15,7 +15,7 @@ The participant chose final outcomes and read-only outdated paths. Completed exe
 - Store one current status per task. Use **Done** for a completed exercise and **Already know this** for the learner's claim to that specific outcome. Remaining includes available and blocked tasks.
 - Treat either recorded outcome as satisfying a prerequisite. Highlight the earliest remaining task in plan order whose prerequisites are satisfied. Show a blocked task's unmet prerequisite and defer its actions until it is available.
 - Accept updates only for eligible tasks on the addressed plan’s current path. Repeating the same outcome leaves the saved status in place. An opposite outcome is rejected after the first one is recorded. Derive counts and the next task from saved state.
-- Show completed and already-known exercises together in the progress bar, with separate counts below it. When every task has been addressed, show a full bar and the final breakdown. Preserve the distinction between practiced and already-known material on later visits.
+- Fill the progress bar with the estimated minutes of completed and already-known exercises, with separate exercise counts below it. When every task has been addressed, show a full bar and the final breakdown. Preserve the distinction between practiced and already-known material on later visits.
 
 ## Verify in isolation
 
