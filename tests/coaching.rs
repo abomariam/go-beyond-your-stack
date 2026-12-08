@@ -1,4 +1,4 @@
-use std::sync::LazyLock;
+use std::{sync::LazyLock, time::Duration};
 
 use app::plans::create_plan;
 use laravel::db;
@@ -26,6 +26,7 @@ fn fixture_app() -> Application {
 enum Request {
     Tool(&'static str),
     Planner,
+    SlowPlanner,
     ToolResult,
     RecoveredResult,
 }
@@ -102,7 +103,13 @@ async fn synthetic_responses() -> (mpsc::Sender<(Request, u16, Value)>, tokio::t
                     assert_eq!(body["tools"][0]["name"], name);
                     assert_eq!(body["tools"][0]["strict"], true);
                 }
-                Request::Planner => assert_eq!(body["text"]["format"]["type"], "json_schema"),
+                Request::Planner | Request::SlowPlanner => {
+                    assert_eq!(body["text"]["format"]["type"], "json_schema");
+                    if expected == Request::SlowPlanner {
+                        // Exercise a reply that would have exceeded the old 28-second cutoff.
+                        tokio::time::sleep(Duration::from_secs(29)).await;
+                    }
+                }
                 Request::ToolResult => {
                     assert!(
                         body["input"].as_array().unwrap().iter().any(|item| {
@@ -224,7 +231,7 @@ async fn coaching_applies_changes_and_recovers_after_a_committed_tool(app: Appli
             call("update_learning_path", change),
         ),
         (
-            Request::Planner,
+            Request::SlowPlanner,
             200,
             draft(
                 true,

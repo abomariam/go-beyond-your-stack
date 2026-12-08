@@ -67,6 +67,8 @@ pub(crate) enum CoachError {
     NotConfigured,
     #[error("Coaching request timed out")]
     Timeout,
+    #[error("Learning path planner timed out after {0} seconds")]
+    PlannerTimeout(u64),
     #[error("Coaching model did not complete the turn")]
     Provider,
     #[error("The path tool failed. The saved turn can be retried")]
