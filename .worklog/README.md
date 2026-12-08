@@ -120,7 +120,6 @@ Browser UI built with Laravel Rust, React with Inertia, PostgreSQL, and Docker C
 - **Choice:** Generate automatically from a current saved analysis. Finish a covered goal with an empty path and no model call. Preserve a saved path and flag it when the analysis or profile changes. **Why:** The learner gets exercises without another action. Separately saving the analysis keeps it available when generation fails. A later analysis cannot silently replace saved work.
 - **Agent's role:** The participant chose automatic generation and asked to keep the saved path visible.
 - **Commits:** `805c427`. **Looking back:** Live FastAPI chat created the first path automatically. Correcting Python experience updated the gaps and kept the exercises visible with their original IDs and an older-analysis notice.
-
 ### D12. Validate dependencies and assign task identities on the server
 
 - **When:** Day 3 **Area:** Path validation and persistence **Context:** Model proposals may arrive out of order, have invalid prerequisites, or omit a gap. Later progress needs a durable task identity.
@@ -128,7 +127,6 @@ Browser UI built with Laravel Rust, React with Inertia, PostgreSQL, and Docker C
 - **Choice:** Check full gap coverage, positive estimates, and an acyclic dependency graph. Save ordered task rows and prerequisite references together, using database-generated task IDs and the source analysis revision. **Why:** Reloading restores a complete, ordered path. The task IDs and prerequisites are available for server-side progress checks in the next milestone.
 - **Agent's role:** The agent designed validation and storage for the agreed generation behavior.
 - **Commits:** `805c427`. **Looking back:** Fixed replies verified coverage and dependency rejection, ordered saves, and recovery after an expired attempt. Live FastAPI and Gleam paths had observable outcomes, and reopening the FastAPI link preserved the order and next exercise.
-
 ### D13. Record final outcomes only on the current path
 
 - **When:** Day 3 **Area:** Task progress and path eligibility **Context:** Learners need to resume practice with separate counts for completed and already-known exercises. A newer profile or analysis can supersede a path.
@@ -136,7 +134,6 @@ Browser UI built with Laravel Rust, React with Inertia, PostgreSQL, and Docker C
 - **Choice:** Keep the first outcome for an eligible task. Either outcome satisfies prerequisites. Make superseded paths read-only and preserve their outcomes for the later revision flow. **Why:** A repeated request cannot double-count progress or change the recorded outcome. Learners can see what they already completed while working only from the latest path.
 - **Agent's role:** The participant chose final outcomes and read-only superseded paths. They directed that completed work carry into the future revision flow.
 - **Commits:** `326c48b`, `88d0392` (progress bar). **Looking back:** PostgreSQL tests checked replays, blocked and cross-plan writes, and read-only paths. Chromium verified both outcomes, private-window resume, completion, and preserving progress after a profile edit.
-
 ### D14. Preview exercise revisions after saving updated analysis
 
 - **When:** Day 4
@@ -147,7 +144,6 @@ Browser UI built with Laravel Rust, React with Inertia, PostgreSQL, and Docker C
 - **Why:** Learners can see the latest gap analysis while deciding how to adapt. Progress counts reflect the revised goal and earlier work remains visible.
 - **Agent's role:** The participant chose immediate analysis and a separate carry-forward section. The agent designed the preview, version checks, and atomic acceptance.
 - **Commits:** `9d9dbb4`. **Looking back:** Live Chromium checks split a 30-minute exercise into shorter work, kept earned progress, and restored the revised path. A live goal change saved analysis first and carried the retired completion separately. Fixed replies verified decline and rejected a preview after progress changed.
-
 ### D15. Recover from a real OpenAI authentication failure
 
 - **When:** Day 4 **Area:** Provider recovery and demo **Context:** The demo needs to show how a real provider error affects an existing path.
@@ -155,7 +151,6 @@ Browser UI built with Laravel Rust, React with Inertia, PostgreSQL, and Docker C
 - **Choice:** Rehearse with an invalid key using the normal provider adapter. Offer a saved-request retry. Allow enough time on the chat route for two bounded provider calls. **Why:** The same error path serves the demo and real provider failures. Learners can continue exercising on a current path while chat is unavailable.
 - **Agent's role:** The participant rejected the initial simulation switch and directed the real invalid-key flow. The agent removed the switch and verified recovery.
 - **Commits:** `41c5006`. **Looking back:** Fixed replies exercised timeouts and malformed responses. Chromium verified a live analysis and path, recovery from a real OpenAI HTTP 401, and a successful retry that preserved progress recorded during the failure.
-
 ### D16. List saved goals in the learner's browser
 
 - **When:** Day 4 **Area:** Homepage and plan access **Context:** Learners need to reopen their previous plans from the homepage.
@@ -163,7 +158,6 @@ Browser UI built with Laravel Rust, React with Inertia, PostgreSQL, and Docker C
 - **Choice:** Replace the demo with browser-local goal history. Remember links on creation and successful opens. **Why:** The server stores only link digests. Browser history retains the learner's links without exposing other learners' plans.
 - **Agent's role:** The participant requested the goal list and removal of the scripted demo. The agent reused the plan-link flow.
 - **Commits:** `3ffb826`. **Looking back:** Chromium verified creation, renaming, and restoring persisted exercise progress from the homepage.
-
 ### D17. Give saved goals a progress dashboard and share the app theme
 
 - **When:** Day 4 **Area:** Dashboard, plan reads, and design system **Context:** The participant asked for a friendlier homepage with creation dates and exercise progress, plus consistent application styling.
@@ -171,7 +165,6 @@ Browser UI built with Laravel Rust, React with Inertia, PostgreSQL, and Docker C
 - **Choice:** Load a summary for each remembered plan and apply a shared palette, type scale, and control styles across pages. **Why:** The summary reuses saved path progress without sending transcripts or consulting the model. Shared styles keep the dashboard and plan workflow visually consistent.
 - **Agent's role:** The agent designed the dashboard and integrated goal metadata from PostgreSQL and the learning path.
 - **Commits:** `3ffb826`. **Looking back:** Chromium verified saved totals, keyboard resume, and summary retry. Rust coverage verifies the creation timestamp and saved progress fields.
-
 ### D18. Keep coaching beside the active learning path
 
 - **When:** Day 4 **Area:** Saved plan UX **Context:** The participant asked to prioritize the active plan, keep chat visible while reviewing exercises, and show assistant progress during a reply.
@@ -179,7 +172,6 @@ Browser UI built with Laravel Rust, React with Inertia, PostgreSQL, and Docker C
 - **Choice:** Use a sticky desktop chat rail and a mobile conversation shortcut. Show new learner messages immediately and progressively reveal new assistant replies from saved snapshots. **Why:** Learners can follow the active path while chatting, and reopening a plan restores the full saved conversation.
 - **Agent's role:** The agent designed the layout, scroll behavior, and reply presentation around the participant's direction. **Commits:** `88d0392`.
 - **Looking back:** Chromium verified desktop and mobile layout, intake and coaching, retry, reduced motion, and plan switching with fixed API responses. TypeScript and the production build passed.
-
 ### D19. Let the coaching agent invoke learning-path tools
 
 - **When:** Day 4 **Area:** Agent orchestration and path persistence
@@ -188,7 +180,6 @@ Browser UI built with Laravel Rust, React with Inertia, PostgreSQL, and Docker C
 - **Choice:** Plan one chat orchestrator with typed tools that create or update the profile, analysis, and exercises together. Remove superseded frontend and backend flows. Use Rig for Responses tool dispatch and structured planning. See the [implementation plan](../docs/README.md).
 - **Why:** Automatic commits remove approval friction. Existing validation, version checks, and transaction rules keep the saved plan and progress consistent.
 - **Agent's role:** The participant specified DB-writing tools, then directed automatic generation and updates without confirmation or compatibility behavior. The participant selected Rig. The agent implemented a single turn claim and a transactionally saved tool result for retry. **Commits:** `9b5e5e2`. **Looking back:** The Rust suite verified tool recovery and progress. Live Chromium verified automatic creation, a combined profile and pace update, and progress restored at mobile width. An invalid live key produced a retryable turn. Field-level diagnostics helped isolate a contradictory initial profile, so listed skills now determine whether the profile has skills.
-
 ### D20. Make exercises the source of path instructions
 
 - **When:** Day 4 **Area:** Exercise content and progress
@@ -197,3 +188,12 @@ Browser UI built with Laravel Rust, React with Inertia, PostgreSQL, and Docker C
 - **Choice:** Save a short title and detailed description. Use one completion action and show prerequisite details only on blocked exercises. The coach briefly acknowledges successful generation and updates.
 - **Why:** The path already displays exercise details and progress. A single completion state simplifies the API and dependency behavior.
 - **Agent's role:** The participant directed all three changes. The agent updated the prompts, schema, API, and exercise cards. **Commits:** `9b5e5e2`. **Looking back:** Rust tests verified completion and blocked tasks. Live Chromium verified short acknowledgments, detailed exercise cards, and a pace update that retained completed work.
+
+### D21. Read all saved plans from PostgreSQL
+
+- **When:** Day 4 **Area:** Plan access and homepage
+- **Context:** The participant confirmed this is a single-user app and directed that every visitor see all plans without authentication.
+- **Options considered:** Continue indexing private links in each browser or use public plan IDs and a database-backed list.
+- **Choice:** List all plans with one API request and open plans by their existing IDs. **Why:** The same plans and saved progress are available from every browser.
+- **Agent's role:** The agent replaced the local index and bearer routes with public ID routes and a database summary query. **Commits:** Pending.
+- **Looking back:** PostgreSQL integration tests covered listing and saved progress. Chromium verified creation, retry, and reopening from a fresh context with browser storage disabled.

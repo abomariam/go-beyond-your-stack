@@ -17,26 +17,26 @@ export interface SavedPlanData {
 export type ChatAction = { action: 'start' | 'retry'; turn: number }
     | { action: 'message'; turn: number; message: string };
 
-export function fetchCurrentPlan(token: string, signal: AbortSignal) {
-    return fetch('/api/plans/current', {
-        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+export function fetchCurrentPlan(planId: string, signal: AbortSignal) {
+    return fetch(`/api/plans/${planId}`, {
+        headers: { Accept: 'application/json' },
         signal,
     });
 }
 
-export function submitChat(token: string, action: ChatAction, signal: AbortSignal) {
-    return fetch('/api/plans/current/chat', {
+export function submitChat(planId: string, action: ChatAction, signal: AbortSignal) {
+    return fetch(`/api/plans/${planId}/chat`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', 'Content-Type': 'application/json' },
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
         body: JSON.stringify(action),
         signal,
     });
 }
 
-export function completeTask(token: string, taskId: string, signal: AbortSignal) {
-    return fetch('/api/plans/current/path/progress', {
+export function completeTask(planId: string, taskId: string, signal: AbortSignal) {
+    return fetch(`/api/plans/${planId}/path/progress`, {
         method: 'PUT',
-        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', 'Content-Type': 'application/json' },
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
         body: JSON.stringify({ taskId }),
         signal,
     });

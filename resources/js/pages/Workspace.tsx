@@ -1,23 +1,15 @@
 import { useEffect, useState } from 'react';
 import AppHeader from '../AppHeader';
-import GoalCard from '../GoalCard';
-import { fetchGoalDetails, readGoalHistory, type GoalDetails, type GoalSummary, type SavedGoal } from '../goalHistory';
+import GoalCard, { type GoalSummary } from '../GoalCard';
 
-type GoalRow = SavedGoal & { details?: GoalDetails };
-
-function creationTime(row: GoalRow) {
-    return typeof row.details === 'object' ? row.details.goal.createdAt : row.savedAt;
-}
-
-function Overview({ goals }: { goals: GoalRow[] }) {
-    const summaries = goals.map(goal => goal.details).filter((details): details is GoalSummary => typeof details === 'object');
-    const paths = summaries.flatMap(summary => summary.path ? [summary.path] : []);
+function Overview({ goals }: { goals: GoalSummary[] }) {
+    const paths = goals.flatMap(goal => goal.path ? [goal.path] : []);
     const inProgress = paths.filter(path => path.progress.remaining > 0).length;
     const practiced = paths.reduce((count, path) => count + path.progress.completed, 0);
     const stats = [
         { label: 'Saved goals', value: goals.length },
-        { label: 'Paths in progress', value: summaries.length === goals.length ? inProgress : '—' },
-        { label: 'Tasks completed', value: summaries.length === goals.length ? practiced : '—' },
+        { label: 'Paths in progress', value: inProgress },
+        { label: 'Tasks completed', value: practiced },
     ];
 
     return (
@@ -33,7 +25,7 @@ function Overview({ goals }: { goals: GoalRow[] }) {
 }
 
 export default function Workspace() {
-    const [goals, setGoals] = useState<GoalRow[] | null>();
+    const [goals, setGoals] = useState<GoalSummary[] | null>();
     const [attempt, setAttempt] = useState(0);
 
     useEffect(() => {
@@ -42,17 +34,16 @@ export default function Workspace() {
             controller?.abort();
             const request = new AbortController();
             controller = request;
-            const saved = readGoalHistory();
-            setGoals(saved);
-            if (!saved?.length) return;
-
-            const signal = AbortSignal.any([request.signal, AbortSignal.timeout(10_000)]);
-            const rows = await Promise.all(saved.map(async goal => ({
-                ...goal,
-                details: await fetchGoalDetails(goal.token, signal),
-            })));
-            if (!request.signal.aborted) {
-                setGoals(rows.sort((a, b) => creationTime(b) - creationTime(a)));
+            try {
+                const response = await fetch('/api/plans', {
+                    headers: { Accept: 'application/json' },
+                    signal: AbortSignal.any([request.signal, AbortSignal.timeout(10_000)]),
+                });
+                if (!response.ok) throw new Error('Plan list request failed');
+                const { plans }: { plans: GoalSummary[] } = await response.json();
+                if (!request.signal.aborted) setGoals(plans);
+            } catch {
+                if (!request.signal.aborted) setGoals(null);
             }
         }
 
@@ -61,17 +52,12 @@ export default function Workspace() {
         }
 
         void refresh();
-        window.addEventListener('storage', refresh);
         window.addEventListener('pageshow', restore);
         return () => {
             controller?.abort();
-            window.removeEventListener('storage', refresh);
             window.removeEventListener('pageshow', restore);
         };
     }, [attempt]);
-
-    const loading = goals === undefined || Boolean(goals?.some(goal => !goal.details));
-    const canRetry = goals?.some(goal => goal.details === 'unavailable');
 
     return (
         <>
@@ -90,23 +76,28 @@ export default function Workspace() {
                 {goals && goals.length > 0 && <Overview goals={goals} />}
 
                 <section aria-labelledby="saved-goals">
-                    <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3 sm:mb-4">
-                        <h2 id="saved-goals" className="section-title">Saved goals</h2>
-                        {canRetry && <button type="button" className="text-link text-sm" onClick={() => setAttempt(value => value + 1)}>Retry loading details</button>}
-                    </div>
-                    {loading && <p role="status" className={goals?.length ? 'sr-only' : 'text-muted'}>Loading goals…</p>}
-                    {goals === null && <p role="status" className="surface-panel text-muted">Goal history is unavailable in this browser.</p>}
+                    <h2 id="saved-goals" className="section-title mb-3 sm:mb-4">Saved goals</h2>
+                    {goals === undefined && <p role="status" className="text-muted">Loading goals…</p>}
+                    {goals === null && (
+                        <div className="surface-panel space-y-3">
+                            <p role="alert">Couldn’t load saved goals.</p>
+                            <button type="button" className="text-link" onClick={() => {
+                                setGoals(undefined);
+                                setAttempt(value => value + 1);
+                            }}>Retry</button>
+                        </div>
+                    )}
                     {goals?.length === 0 && (
                         <div className="surface-panel space-y-2">
                             <h3 className="section-title">No saved goals yet</h3>
-                            <p className="text-muted">Start a plan or open a saved plan link to see it here.</p>
+                            <p className="text-muted">Start a plan to see it here.</p>
                         </div>
                     )}
                     {goals && goals.length > 0 && (
                         <ul role="list" className="grid gap-4 md:grid-cols-2">
                             {goals.map(row => (
-                                <li key={row.token} className="min-w-0">
-                                    <GoalCard saved={row} details={row.details} />
+                                <li key={row.id} className="min-w-0">
+                                    <GoalCard summary={row} />
                                 </li>
                             ))}
                         </ul>

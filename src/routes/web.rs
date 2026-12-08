@@ -7,7 +7,7 @@ pub fn routes(route: &mut Router) {
     route.get("/", workspace::show);
     route.get("/setup", welcome::show);
     route.get("/plans/new", plans::new_plan);
-    route.get("/plans/view", plans::view);
+    route.get("/plans/{plan_id}", plans::view);
 
     route
         .fallback(async || laravel::abort(404))

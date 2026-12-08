@@ -1,6 +1,6 @@
 use std::sync::LazyLock;
 
-use app::plans::{create_plan, resolve_plan_id};
+use app::plans::create_plan;
 use laravel::db;
 use laravel::testing::prelude::*;
 use serde_json::Value;
@@ -10,7 +10,6 @@ use tokio::{
     sync::mpsc,
 };
 
-const CHAT: &str = "/api/plans/current/chat";
 const CORRECTION: &str = "I actually have five years of Python experience.";
 
 static PROVIDER: LazyLock<std::net::TcpListener> =
@@ -132,9 +131,8 @@ async fn synthetic_responses() -> (mpsc::Sender<(Request, u16, Value)>, tokio::t
     (send, server)
 }
 
-async fn chat(app: &Application, auth: &str, action: Value) -> Value {
-    app.post(CHAT)
-        .header("Authorization", auth)
+async fn chat(app: &Application, plan_id: i64, action: Value) -> Value {
+    app.post(format!("/api/plans/{plan_id}/chat"))
         .json(action)
         .await
         .assert_ok()
@@ -144,8 +142,7 @@ async fn chat(app: &Application, auth: &str, action: Value) -> Value {
 #[laravel::test(app = fixture_app)]
 async fn coaching_applies_changes_and_recovers_after_a_committed_tool(app: Application) -> laravel::Result<()> {
     let (provider, server) = synthetic_responses().await;
-    let token = create_plan("I want to build an API in Python.").await?;
-    let auth = format!("Bearer {token}");
+    let plan_id = create_plan("I want to build an API in Python.").await?;
 
     provider
         .send((
@@ -155,7 +152,7 @@ async fn coaching_applies_changes_and_recovers_after_a_committed_tool(app: Appli
         ))
         .await
         .unwrap();
-    let question = chat(&app, &auth, json!({"action":"start","turn":1})).await;
+    let question = chat(&app, plan_id, json!({"action":"start","turn":1})).await;
     assert_eq!(question["chat"]["status"], "idle");
     assert!(question["profile"].is_null());
 
@@ -180,7 +177,7 @@ async fn coaching_applies_changes_and_recovers_after_a_committed_tool(app: Appli
     }
     let first = chat(
         &app,
-        &auth,
+        plan_id,
         json!({"action":"message","turn":1,
         "message":"I have two years building APIs and I am a beginner at Python."}),
     )
@@ -196,8 +193,7 @@ async fn coaching_applies_changes_and_recovers_after_a_committed_tool(app: Appli
         "Build the exercise and add a focused test that verifies the result."
     );
     let first_id = first["path"]["tasks"][0]["id"].as_str().unwrap();
-    app.put("/api/plans/current/path/progress")
-        .header("Authorization", &auth)
+    app.put(format!("/api/plans/{plan_id}/path/progress"))
         .json(json!({"taskId":first_id}))
         .await
         .assert_ok();
@@ -212,7 +208,7 @@ async fn coaching_applies_changes_and_recovers_after_a_committed_tool(app: Appli
         .unwrap();
     let explanation = chat(
         &app,
-        &auth,
+        plan_id,
         json!({"action":"message","turn":2,"message":"Why did you choose the first exercise?"}),
     )
     .await;
@@ -242,11 +238,10 @@ async fn coaching_applies_changes_and_recovers_after_a_committed_tool(app: Appli
     ] {
         provider.send((request, status, reply)).await.unwrap();
     }
-    let committed = chat(&app, &auth, json!({"action":"message","turn":3,"message":CORRECTION})).await;
+    let committed = chat(&app, plan_id, json!({"action":"message","turn":3,"message":CORRECTION})).await;
     assert_eq!(committed["chat"]["status"], "failed");
     assert_eq!(committed["profile"]["version"], 2);
     assert!(committed.get("analysis").is_none());
-    let plan_id = resolve_plan_id(&token).await?.expect("saved plan");
     let analysis_version = db::query!("SELECT profile_version FROM plan_gap_analyses WHERE plan_id = {plan_id}")
         .scalar::<i32>()
         .await?;
@@ -259,7 +254,7 @@ async fn coaching_applies_changes_and_recovers_after_a_committed_tool(app: Appli
         .send((Request::RecoveredResult, 200, text("All set! Your changes are saved.")))
         .await
         .unwrap();
-    let recovered = chat(&app, &auth, json!({"action":"retry","turn":4})).await;
+    let recovered = chat(&app, plan_id, json!({"action":"retry","turn":4})).await;
     assert_eq!(recovered["chat"]["status"], "idle");
     assert_eq!(recovered["path"], committed["path"]);
     app.assert_database_count("plan_learning_tasks", 2).await;
@@ -281,7 +276,7 @@ async fn coaching_applies_changes_and_recovers_after_a_committed_tool(app: Appli
     }
     let failed = chat(
         &app,
-        &auth,
+        plan_id,
         json!({"action":"message","turn":4,"message":"Change my pace to ten minutes."}),
     )
     .await;
@@ -293,11 +288,11 @@ async fn coaching_applies_changes_and_recovers_after_a_committed_tool(app: Appli
         .send((Request::Tool("update_learning_path"), 401, failure))
         .await
         .unwrap();
-    let unavailable = chat(&app, &auth, json!({"action":"retry","turn":5})).await;
+    let unavailable = chat(&app, plan_id, json!({"action":"retry","turn":5})).await;
     assert_eq!(unavailable["chat"]["status"], "failed");
     assert_eq!(unavailable["path"], recovered["path"]);
 
-    let token = create_plan("I already build Python APIs at an advanced level. Assess that as my goal.").await?;
+    let plan_id = create_plan("I already build Python APIs at an advanced level. Assess that as my goal.").await?;
     let covered_requirement = json!({"catalogId":75,"skill":"Python","targetLevel":"intermediate",
         "transferSkills":null,"experienceQuote":null,"rationale":"Requires existing Python API skills.",
         "remainingOutcome":"Build a tested route."});
@@ -318,7 +313,7 @@ async fn coaching_applies_changes_and_recovers_after_a_committed_tool(app: Appli
     ] {
         provider.send((request, 200, reply)).await.unwrap();
     }
-    let covered = chat(&app, &format!("Bearer {token}"), json!({"action":"start","turn":1})).await;
+    let covered = chat(&app, plan_id, json!({"action":"start","turn":1})).await;
     assert_eq!(covered["chat"]["status"], "idle");
     assert!(covered.get("analysis").is_none());
     assert_eq!(covered["path"]["tasks"], json!([]));

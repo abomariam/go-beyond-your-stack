@@ -1,5 +1,15 @@
 import { useId } from 'react';
-import type { GoalDetails, GoalSummary, SavedGoal } from './goalHistory';
+import type { LearningPath } from './learning-paths/types';
+
+export type GoalSummary = {
+    id: string;
+    planUrl: string;
+    goal: { title: string; createdAt: number };
+    path: (Pick<LearningPath, 'progress'> & {
+        remainingMinutes: number;
+        nextTask: string | null;
+    }) | null;
+};
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
@@ -45,42 +55,32 @@ function TaskProgress({ path }: { path: NonNullable<GoalSummary['path']> }) {
     );
 }
 
-export default function GoalCard({ saved, details }: { saved: SavedGoal; details?: GoalDetails }) {
+export default function GoalCard({ summary }: { summary: GoalSummary }) {
     const titleId = useId();
-    const summary = typeof details === 'object' ? details : undefined;
-    const path = summary?.path;
-    const created = summary ? new Date(summary.goal.createdAt) : null;
-    const [label, tone] = summary ? status(summary) : details === 'missing'
-        ? ['Plan unavailable', 'bg-danger-soft text-danger']
-        : details === 'unavailable' ? ['Details unavailable', 'bg-caution-soft text-caution']
-          : ['Loading details…', 'bg-brand-soft text-brand'];
+    const { planUrl, goal, path } = summary;
+    const created = new Date(goal.createdAt);
+    const [label, tone] = status(summary);
     const action = path?.nextTask ? 'Resume path' : 'Open plan';
 
     return (
         <article aria-labelledby={titleId} className="surface-panel flex h-full min-w-0 flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                 <span className={'status-pill ' + tone}>{label}</span>
-                {created && <time className="text-sm text-muted" dateTime={created.toISOString()}>Created {dateFormat.format(created)}</time>}
+                <time className="text-sm text-muted" dateTime={created.toISOString()}>Created {dateFormat.format(created)}</time>
             </div>
-            <h3 id={titleId} className="section-title wrap-anywhere">{summary?.goal.title ?? saved.goal}</h3>
+            <h3 id={titleId} className="section-title wrap-anywhere">{goal.title}</h3>
             {path && <TaskProgress path={path} />}
-            {summary && !path && <p className="text-sm text-muted">Continue the conversation to build your path.</p>}
+            {!path && <p className="text-sm text-muted">Continue the conversation to build your path.</p>}
             {path?.nextTask && (
                 <p className="rounded-control bg-brand-soft px-3 py-2 text-sm wrap-anywhere text-ink">
                     <span className="font-semibold text-brand">Next task</span> · {path.nextTask}
                 </p>
             )}
-            {details !== 'missing' && (
-                <div className="mt-auto border-t border-line pt-3.5">
-                    <a
-                        href={saved.planUrl}
-                        className="button-secondary"
-                        aria-label={action + ': ' + (summary?.goal.title ?? saved.goal)}
-                    >
-                        {action} <span aria-hidden="true">→</span>
-                    </a>
-                </div>
-            )}
+            <div className="mt-auto border-t border-line pt-3.5">
+                <a href={planUrl} className="button-secondary" aria-label={action + ': ' + goal.title}>
+                    {action} <span aria-hidden="true">→</span>
+                </a>
+            </div>
         </article>
     );
 }

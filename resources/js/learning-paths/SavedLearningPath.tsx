@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { fetchCurrentPlan, completeTask, type SavedPlanData } from '../chat/api';
 
 interface SavedLearningPathProps {
-    token: string;
+    planId: string;
     data: SavedPlanData;
     onUpdate: (data: SavedPlanData) => void;
 }
@@ -14,7 +14,7 @@ const taskLabels = {
     completed: ['Completed', 'bg-success-soft text-success'],
 };
 
-export default function SavedLearningPath({ token, data, onUpdate }: SavedLearningPathProps) {
+export default function SavedLearningPath({ planId, data, onUpdate }: SavedLearningPathProps) {
     const { path } = data;
     const [pendingTaskId, setPendingTaskId] = useState<string | null>(null);
     const [error, setError] = useState('');
@@ -30,9 +30,9 @@ export default function SavedLearningPath({ token, data, onUpdate }: SavedLearni
         setPendingTaskId(taskId);
         setError('');
         try {
-            const response = await completeTask(token, taskId, controller.signal);
+            const response = await completeTask(planId, taskId, controller.signal);
             if (response.status === 404) {
-                const latest = await fetchCurrentPlan(token, controller.signal);
+                const latest = await fetchCurrentPlan(planId, controller.signal);
                 if (!latest.ok) throw new Error('Plan refresh failed');
                 onUpdate(await latest.json() as SavedPlanData);
                 setError('That exercise has changed. The current path is shown below.');

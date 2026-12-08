@@ -1,13 +1,13 @@
-use laravel::http::{HeaderMap, Json, StatusCode, header};
+use laravel::http::{Json, StatusCode};
 use laravel::inertia::{self, Page, props};
+use laravel::routing::Params;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::{
     coaching, learning_paths,
-    plans::{create_plan, load_goal_details, lock_plan, resolve_plan_id},
+    plans::{self, create_plan, find_plan, plan_url},
 };
-use laravel::db;
 
 pub(super) type PlanResponse = (StatusCode, Json<Value>);
 
@@ -15,8 +15,8 @@ pub async fn new_plan() -> Page {
     inertia::render("NewPlan", props! {})
 }
 
-pub async fn view() -> Page {
-    inertia::render("SavedPlan", props! {})
+pub async fn view(Params(plan_id): Params<String>) -> Page {
+    inertia::render("SavedPlan", props! { planId => plan_id })
 }
 
 #[derive(Deserialize)]
@@ -35,42 +35,31 @@ pub async fn store(Json(input): Json<Value>) -> PlanResponse {
         );
     };
     match create_plan(opening_message).await {
-        Ok(token) => (
-            StatusCode::CREATED,
-            Json(json!({ "planUrl": format!("/plans/view#{token}") })),
-        ),
+        Ok(plan_id) => (StatusCode::CREATED, Json(json!({ "planUrl": plan_url(plan_id) }))),
         Err(_) => storage_error(),
     }
 }
 
-pub async fn current(headers: HeaderMap) -> PlanResponse {
-    let plan_id = match current_plan_id(&headers).await {
+pub async fn current(Params(plan_id): Params<String>) -> PlanResponse {
+    let plan_id = match existing_plan_id(&plan_id).await {
         Ok(plan_id) => plan_id,
         Err(response) => return response,
     };
     current_data(plan_id, StatusCode::OK).await
 }
 
-pub async fn summary(headers: HeaderMap) -> PlanResponse {
-    let plan_id = match current_plan_id(&headers).await {
-        Ok(plan_id) => plan_id,
-        Err(response) => return response,
-    };
-    let data = db::transaction(async |tx| {
-        lock_plan(tx, plan_id).await?;
-        let goal = load_goal_details(tx, plan_id).await?;
-        let path = learning_paths::load(tx, plan_id).await?.map(|path| path.into_summary());
-        Ok(json!({ "goal": goal, "path": path }))
-    })
-    .await;
-    match data {
-        Ok(data) => (StatusCode::OK, Json(data)),
+pub async fn index() -> PlanResponse {
+    match plans::list_goals().await {
+        Ok(rows) => {
+            let plans: Vec<_> = rows.into_iter().map(plans::GoalRow::into_summary).collect();
+            (StatusCode::OK, Json(json!({ "plans": plans })))
+        }
         Err(_) => storage_error(),
     }
 }
 
-pub async fn submit_chat(headers: HeaderMap, Json(input): Json<Value>) -> PlanResponse {
-    let plan_id = match current_plan_id(&headers).await {
+pub async fn submit_chat(Params(plan_id): Params<String>, Json(input): Json<Value>) -> PlanResponse {
+    let plan_id = match existing_plan_id(&plan_id).await {
         Ok(plan_id) => plan_id,
         Err(response) => return response,
     };
@@ -97,10 +86,10 @@ struct ProgressInput {
     task_id: String,
 }
 
-pub async fn save_progress(headers: HeaderMap, Json(input): Json<Value>) -> PlanResponse {
+pub async fn save_progress(Params(plan_id): Params<String>, Json(input): Json<Value>) -> PlanResponse {
     use learning_paths::CompletionResult;
 
-    let plan_id = match current_plan_id(&headers).await {
+    let plan_id = match existing_plan_id(&plan_id).await {
         Ok(plan_id) => plan_id,
         Err(response) => return response,
     };
@@ -140,18 +129,15 @@ async fn current_data(plan_id: i64, status: StatusCode) -> PlanResponse {
     }
 }
 
-pub(super) async fn current_plan_id(headers: &HeaderMap) -> Result<i64, PlanResponse> {
-    let token = headers
-        .get(header::AUTHORIZATION)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.split_once(' '))
-        .filter(|(scheme, _)| scheme.eq_ignore_ascii_case("bearer"))
-        .map(|(_, token)| token.trim_start());
-    match resolve_plan_id(token.unwrap_or_default()).await {
-        Ok(Some(plan_id)) => Ok(plan_id),
-        Ok(None) => Err((StatusCode::NOT_FOUND, Json(json!({ "message": "Plan not found." })))),
-        Err(_) => Err(storage_error()),
+async fn existing_plan_id(value: &str) -> Result<i64, PlanResponse> {
+    if let Some(plan_id) = positive_id(value) {
+        match find_plan(plan_id).await {
+            Ok(Some(plan_id)) => return Ok(plan_id),
+            Ok(None) => {}
+            Err(_) => return Err(storage_error()),
+        }
     }
+    Err((StatusCode::NOT_FOUND, Json(json!({ "message": "Plan not found." }))))
 }
 
 pub(super) fn storage_error() -> PlanResponse {

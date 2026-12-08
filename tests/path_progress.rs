@@ -1,19 +1,14 @@
-use app::plans::{create_plan, resolve_plan_id};
+use app::plans::create_plan;
 use laravel::{db, testing::prelude::*};
 use serde_json::Value;
 
-const CURRENT: &str = "/api/plans/current";
-const PROGRESS: &str = "/api/plans/current/path/progress";
-
 struct Fixture {
-    auth: String,
+    plan_id: i64,
     ids: Vec<String>,
 }
 
 async fn seed(goal: &str) -> laravel::Result<Fixture> {
-    let token = create_plan(goal).await?;
-    let auth = format!("Bearer {token}");
-    let plan_id = resolve_plan_id(&token).await?.expect("saved plan");
+    let plan_id = create_plan(goal).await?;
     db::query!(
         "INSERT INTO plan_profiles (plan_id, goal, version, prior_skills_unknown)
         VALUES ({plan_id}, {goal}, 1, false)"
@@ -61,12 +56,11 @@ async fn seed(goal: &str) -> laravel::Result<Fixture> {
         previous = Some(id);
         ids.push(id.to_string());
     }
-    Ok(Fixture { auth, ids })
+    Ok(Fixture { plan_id, ids })
 }
 
-async fn update(app: &Application, auth: &str, task: &str, expected_status: u16) -> Value {
-    app.put(PROGRESS)
-        .header("Authorization", auth)
+async fn update(app: &Application, plan_id: i64, task: &str, expected_status: u16) -> Value {
+    app.put(format!("/api/plans/{plan_id}/path/progress"))
         .json(json!({"taskId": task}))
         .await
         .assert_status(expected_status)
@@ -74,8 +68,8 @@ async fn update(app: &Application, auth: &str, task: &str, expected_status: u16)
         .json()
 }
 
-async fn read(app: &Application, auth: &str) -> Value {
-    app.get(CURRENT).header("Authorization", auth).await.assert_ok().json()
+async fn read(app: &Application, plan_id: i64) -> Value {
+    app.get(format!("/api/plans/{plan_id}")).await.assert_ok().json()
 }
 
 #[laravel::test]
@@ -87,48 +81,54 @@ async fn completing_exercises_unlocks_prerequisites_and_restores_the_next_task(
     let [a, b, c] = plan.ids.as_slice() else {
         panic!("expected each exercise");
     };
-    let baseline = read(&app, &plan.auth).await;
-    let other_baseline = read(&app, &other.auth).await;
+    let baseline = read(&app, plan.plan_id).await;
+    let other_baseline = read(&app, other.plan_id).await;
     let path = &baseline["path"];
     assert_eq!(path["progress"], json!({"completed": 0, "remaining": 3}));
     assert_eq!(path["nextTaskId"], *a);
     assert_eq!(path["tasks"][2]["unmetPrerequisiteIds"], json!([b]));
 
-    app.put(PROGRESS).json(json!({"taskId": a})).await.assert_status(404);
+    app.put("/api/plans/0/path/progress")
+        .json(json!({"taskId": a}))
+        .await
+        .assert_status(404);
     assert_eq!(
-        update(&app, &plan.auth, &other.ids[0], 404).await,
+        update(&app, plan.plan_id, &other.ids[0], 404).await,
         json!({"message": "Exercise not found."})
     );
-    update(&app, &plan.auth, "invalid", 422).await;
-    app.put(PROGRESS)
-        .header("Authorization", &plan.auth)
+    update(&app, plan.plan_id, "invalid", 422).await;
+    app.put(format!("/api/plans/{}/path/progress", plan.plan_id))
         .json(json!({"taskId": a, "unexpected": true}))
         .await
         .assert_status(422);
-    let blocked = update(&app, &plan.auth, c, 409).await;
+    let blocked = update(&app, plan.plan_id, c, 409).await;
     assert_eq!(blocked["path"], *path);
     assert_eq!(blocked["progressError"], "Finish the prerequisite exercises first.");
 
-    let completed = update(&app, &plan.auth, a, 200).await;
+    let completed = update(&app, plan.plan_id, a, 200).await;
     assert_eq!(completed["path"]["tasks"][0]["status"], "completed");
     assert_eq!(completed["path"]["tasks"][1]["unmetPrerequisiteIds"], json!([]));
     assert!(completed["path"]["tasks"][1].get("prerequisiteIds").is_none());
     assert_eq!(completed["path"]["progress"], json!({"completed": 1, "remaining": 2}));
     assert_eq!(completed["path"]["nextTaskId"], *b);
-    assert_eq!(update(&app, &plan.auth, a, 200).await, completed);
+    assert_eq!(update(&app, plan.plan_id, a, 200).await, completed);
 
-    let practiced = update(&app, &plan.auth, b, 200).await;
+    let practiced = update(&app, plan.plan_id, b, 200).await;
     assert_eq!(practiced["path"]["progress"], json!({"completed": 2, "remaining": 1}));
     assert_eq!(practiced["path"]["nextTaskId"], *c);
-    assert_eq!(practiced, read(&app, &plan.auth).await);
+    assert_eq!(practiced, read(&app, plan.plan_id).await);
 
-    let summary = app
-        .get("/api/plans/current/summary")
-        .header("Authorization", &plan.auth)
+    let index: Value = app
+        .get("/api/plans")
         .await
         .assert_ok()
         .assert_header("cache-control", "no-store")
         .json();
+    let plans = index["plans"].as_array().expect("saved plans");
+    let summary = plans
+        .iter()
+        .find(|row| row["id"] == plan.plan_id.to_string())
+        .expect("plan summary");
     assert_eq!(summary["goal"]["title"], "Build a small book API");
     assert_eq!(summary["path"]["progress"], practiced["path"]["progress"]);
     assert_eq!(summary["path"]["nextTask"], practiced["path"]["tasks"][2]["title"]);
@@ -138,10 +138,10 @@ async fn completing_exercises_unlocks_prerequisites_and_restores_the_next_task(
     );
     assert!(summary.get("messages").is_none());
 
-    let finished = update(&app, &plan.auth, c, 200).await;
+    let finished = update(&app, plan.plan_id, c, 200).await;
     assert_eq!(finished["path"]["progress"], json!({"completed": 3, "remaining": 0}));
     assert_eq!(finished["path"]["nextTaskId"], Value::Null);
-    assert_eq!(finished, read(&app, &plan.auth).await);
-    assert_eq!(other_baseline, read(&app, &other.auth).await);
+    assert_eq!(finished, read(&app, plan.plan_id).await);
+    assert_eq!(other_baseline, read(&app, other.plan_id).await);
     Ok(())
 }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { fetchCurrentPlan, submitChat, type ChatAction, type PlanMessage, type SavedPlanData } from './api';
 
 interface CoachChatProps {
-    token: string;
+    planId: string;
     data: SavedPlanData;
     onUpdate: (data: SavedPlanData) => void;
 }
@@ -44,7 +44,7 @@ function MessageBubble({ message, animate = false }: { message: PlanMessage; ani
     );
 }
 
-export default function CoachChat({ token, data, onUpdate }: CoachChatProps) {
+export default function CoachChat({ planId, data, onUpdate }: CoachChatProps) {
     const [answer, setAnswer] = useState('');
     const [sending, setSending] = useState(false);
     const [error, setError] = useState('');
@@ -82,7 +82,7 @@ export default function CoachChat({ token, data, onUpdate }: CoachChatProps) {
         setSending(true);
         setError('');
         try {
-            const response = await submitChat(token, action, controller.signal);
+            const response = await submitChat(planId, action, controller.signal);
             if (!response.ok && response.status !== 409) throw new Error('Chat request failed');
             const saved = await response.json() as SavedPlanData;
             if (controller.signal.aborted) return;
@@ -105,10 +105,10 @@ export default function CoachChat({ token, data, onUpdate }: CoachChatProps) {
                 setOutgoing(null);
             }
         }
-    }, [token, onUpdate]);
+    }, [planId, onUpdate]);
 
     const refresh = useCallback(async (signal: AbortSignal) => {
-        const response = await fetchCurrentPlan(token, signal);
+        const response = await fetchCurrentPlan(planId, signal);
         if (!response.ok) throw new Error('Could not load conversation');
         const saved = await response.json() as SavedPlanData;
         if (!signal.aborted) {
@@ -120,7 +120,7 @@ export default function CoachChat({ token, data, onUpdate }: CoachChatProps) {
             }
             setError('');
         }
-    }, [answer, token, turn, onUpdate]);
+    }, [answer, planId, turn, onUpdate]);
 
     useEffect(() => {
         if (status === 'ready' && !automaticStart.current) {

@@ -1,6 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
 import AppHeader from '../AppHeader';
-import { rememberGoal } from '../goalHistory';
 
 export default function NewPlan() {
     const [message, setMessage] = useState('');
@@ -27,7 +26,6 @@ export default function NewPlan() {
                 textarea.current?.focus();
             } else if (response.status === 201) {
                 const { planUrl }: { planUrl: string } = await response.json();
-                rememberGoal(planUrl, message.trim());
                 window.location.assign(planUrl);
             } else {
                 setSendError('Couldn’t save your plan. Try again.');

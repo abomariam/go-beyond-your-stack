@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import AppHeader from '../AppHeader';
-import { rememberGoal } from '../goalHistory';
 import CoachChat from '../chat/CoachChat';
 import { fetchCurrentPlan, type SavedPlanData } from '../chat/api';
 import PathProgress from '../learning-paths/PathProgress';
@@ -11,46 +10,20 @@ type ConversationState =
     | { status: 'loading' | 'missing' | 'failed' }
     | ({ status: 'ready' } & SavedPlanData);
 
-function subscribeToFragment(onChange: () => void) {
-    window.addEventListener('hashchange', onChange);
-    return () => window.removeEventListener('hashchange', onChange);
-}
-
-function readToken() {
-    return window.location.hash.slice(1);
-}
-
-function planLink(token: string) {
-    return '/plans/view#' + token;
-}
-
-export default function SavedPlan() {
-    const token = useSyncExternalStore(subscribeToFragment, readToken, () => null);
+export default function SavedPlan({ planId }: { planId: string }) {
     return (
         <>
             <AppHeader showNewPlan />
             <main className="app-frame space-y-6 py-6 sm:py-8">
-                {token === null ? <p role="status">Loading conversation…</p> :
-                    <Conversation key={token} token={token} />}
+                <Conversation key={planId} planId={planId} />
             </main>
         </>
     );
 }
 
-function Conversation({ token }: { token: string }) {
-    const [transcript, setTranscript] = useState<ConversationState>({ status: token ? 'loading' : 'missing' });
+function Conversation({ planId }: { planId: string }) {
+    const [transcript, setTranscript] = useState<ConversationState>({ status: 'loading' });
     const [attempt, setAttempt] = useState(0);
-    const openingGoal = transcript.status === 'ready'
-        ? transcript.messages.find(message => message.role === 'learner')?.body ?? ''
-        : '';
-    const profile = transcript.status === 'ready' ? transcript.profile : null;
-    const goal = profile?.goal ?? openingGoal;
-    const profileVersion = profile?.version ?? 0;
-
-    useEffect(() => {
-        rememberGoal(planLink(token), goal, profileVersion);
-    }, [token, goal, profileVersion]);
-
     const updatePlan = useCallback((data: SavedPlanData) => {
         setTranscript(current => {
             if (current.status !== 'ready') return { ...data, status: 'ready' };
@@ -64,12 +37,11 @@ function Conversation({ token }: { token: string }) {
     }, []);
 
     useEffect(() => {
-        if (!token) return;
         const controller = new AbortController();
         async function load() {
             let result: ConversationState;
             try {
-                const response = await fetchCurrentPlan(token, controller.signal);
+                const response = await fetchCurrentPlan(planId, controller.signal);
                 if (response.status === 404) {
                     result = { status: 'missing' };
                 } else if (response.ok) {
@@ -85,7 +57,7 @@ function Conversation({ token }: { token: string }) {
         }
         void load();
         return () => controller.abort();
-    }, [token, attempt]);
+    }, [planId, attempt]);
 
     if (transcript.status === 'missing') return <h2 className="section-title">Plan not found</h2>;
     if (transcript.status === 'failed') {
@@ -115,10 +87,10 @@ function Conversation({ token }: { token: string }) {
                         onClick={() => document.getElementById('conversation')?.focus()}>
                         Open conversation
                     </button>
-                    <SavedLearningPath token={token} data={transcript} onUpdate={updatePlan} />
+                    <SavedLearningPath planId={planId} data={transcript} onUpdate={updatePlan} />
                 </div>
                 <aside className="min-w-0 lg:sticky lg:top-6" aria-label="Plan assistant">
-                    <CoachChat token={token} data={transcript} onUpdate={updatePlan} />
+                    <CoachChat planId={planId} data={transcript} onUpdate={updatePlan} />
                 </aside>
             </div>
         </>

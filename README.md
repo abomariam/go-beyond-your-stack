@@ -72,11 +72,11 @@ docker compose run --build --rm app laravel migrate
 docker compose up
 ```
 
-Open the [homepage](http://127.0.0.1:8000) to start a new plan or reopen any goal you created or opened in this browser. Saved goals show when the plan was created, how many tasks you’ve addressed, the estimated practice time left, and what’s next. To add a plan from another browser or from before goal history was introduced, open its saved link. The [setup page](http://127.0.0.1:8000/setup) checks the database connection.
+Open the [homepage](http://127.0.0.1:8000) to start a new plan or reopen any saved goal. Saved goals show when the plan was created, how many tasks you’ve addressed, the estimated practice time left, and what’s next. The homepage loads the same saved plans from PostgreSQL in every browser. The [setup page](http://127.0.0.1:8000/setup) checks the database connection.
 
 Choose **New plan** and describe a learning goal and your starting point. The assistant asks a focused question when it needs more information. As soon as it has enough, it saves the skill profile, gap analysis, and ordered exercises together. The saved plan opens with the skill profile and progress above the exercise list.
 
-Use **Done** on an available exercise to complete it and unlock dependent work. Ask in chat to correct your profile, change your goal, or adjust the pace. The app applies the change automatically and carries progress on exercises that still serve the path. Reopen a plan from the workspace or its browser address to restore the conversation, profile, exercises, and progress. Anyone with the link can read and update the plan.
+Use **Done** on an available exercise to complete it and unlock dependent work. Ask in chat to correct your profile, change your goal, or adjust the pace. The app applies the change automatically and carries progress on exercises that still serve the path. Reopen a plan from the workspace or its browser address to restore the conversation, profile, exercises, and progress. Visitors can read and update all plans in this single-user app.
 
 See the [verification walkthrough](docs/README.md#verify-the-workspace).
 ### Rehearse provider failure locally
@@ -89,7 +89,7 @@ docker compose up -d --no-build --no-deps app
 
 Send a chat message from the saved plan. OpenAI rejects the request and the workspace shows **Retry assistant** alongside the saved message. The current path still accepts progress. Restore the working key in `.env`, run the same Compose command, and select **Retry assistant**.
 
-The initial image download and Rust compilation can take several minutes. On subsequent starts, run `docker compose up`. Run `docker compose run --rm app laravel migrate` again when migrations change. React changes hot-reload through Vite on port 5173, and Rust changes trigger a rebuild. If either host port is occupied, choose free ports in `.env` and use the configured app port in the browser.
+The initial image download and Rust compilation can take several minutes. On subsequent starts, run `docker compose up`. Run `docker compose run --rm app laravel migrate` again when migrations change. Existing plans appear on the homepage at their ID-based addresses after the migration. React changes hot-reload through Vite on port 5173, and Rust changes trigger a rebuild. If either host port is occupied, choose free ports in `.env` and use the configured app port in the browser.
 
 ```sh
 docker compose up --build                  # Rebuild after toolchain or dependency changes

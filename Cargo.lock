@@ -2424,7 +2424,6 @@ dependencies = [
  "hex",
  "laravel-rust",
  "mimalloc",
- "rand 0.10.4",
  "rig-agent",
  "rig-core",
  "schemars",

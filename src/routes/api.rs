@@ -13,13 +13,13 @@ pub fn routes(route: &mut Router) {
     route.get("/version", async || Json(json!({ "laravel": laravel::VERSION })));
     route.get("/readyz", readiness);
     route.middleware(no_store).group(|route| {
+        route.get("/plans", plans::index);
         route.post("/plans", plans::store);
-        route.get("/plans/current", plans::current);
-        route.get("/plans/current/summary", plans::summary);
+        route.get("/plans/{plan_id}", plans::current);
         route
-            .post("/plans/current/chat", plans::submit_chat)
+            .post("/plans/{plan_id}/chat", plans::submit_chat)
             .middleware(Timeout::after(90.seconds()));
-        route.put("/plans/current/path/progress", plans::save_progress);
+        route.put("/plans/{plan_id}/path/progress", plans::save_progress);
     });
 
     route.fallback(async || laravel::abort(404));

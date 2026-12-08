@@ -21,7 +21,7 @@ The [Rust](../src/README.md), [browser](../resources/README.md), [database](../d
 
 1. Start a plan with “I want to build my first FastAPI API. I’m a beginner in Python and have built REST APIs in Laravel for three years.” Verify that the profile, progress, and exercises appear in the same turn. On a second plan, start with “Learn FastAPI” and answer the clarifying question. The assistant saves the new path when it has enough context.
 2. Record one available exercise as **Done**. Ask the assistant to limit future practice to 15 minutes per session. Verify that remaining exercises fit the limit and relevant completed work keeps its outcome. Ask a question about an exercise and verify that the saved exercises and progress stay the same.
-3. Correct a profile fact in chat. Verify that the profile and exercises update together. Reopen the plan from the workspace to check the current exercises and next task.
+3. Correct a profile fact in chat. Verify that the profile and exercises update together. Open the homepage in a private browser window and reopen the plan to check the current exercises and next task.
 4. Follow the [provider failure walkthrough](../README.md#rehearse-provider-failure-locally). Retry the saved message and verify that the path remains usable and exercises appear only once.
 
 Automated checks cover a synthetic Responses round trip, a failure after the tool commits, an upstream authentication failure, and progress eligibility. See the [test contract](../tests/README.md).
