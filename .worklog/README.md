@@ -144,7 +144,7 @@ Browser UI built with Laravel Rust, React with Inertia, PostgreSQL, and Docker C
 - **Choice:** Keep the first outcome for an eligible task. Either outcome satisfies prerequisites. Make superseded paths read-only and preserve their outcomes for the later revision flow.
 - **Why:** A repeated request cannot double-count progress or change the recorded outcome. Learners can see what they already completed while working only from the latest path.
 - **Agent's role:** The participant chose final outcomes and read-only superseded paths. They directed that completed work carry into the future revision flow.
-- **Commits:** `326c48b`. **Looking back:** PostgreSQL tests checked replays, blocked and cross-plan writes, and read-only paths. Chromium verified both outcomes, private-window resume, completion, and preserving progress after a profile edit.
+- **Commits:** `326c48b`, `88d0392` (progress bar). **Looking back:** PostgreSQL tests checked replays, blocked and cross-plan writes, and read-only paths. Chromium verified both outcomes, private-window resume, completion, and preserving progress after a profile edit.
 
 ### D14. Preview exercise revisions after saving updated analysis
 
@@ -195,5 +195,5 @@ Browser UI built with Laravel Rust, React with Inertia, PostgreSQL, and Docker C
 - **When:** Day 4 **Area:** Saved plan UX **Context:** The participant asked to prioritize the active plan, keep chat visible while reviewing exercises, and show assistant progress during a reply.
 - **Options considered:** Keep one page-wide transcript or give chat its own scroll area. Add server streaming or reveal new replies from the saved response in the browser.
 - **Choice:** Use a sticky desktop chat rail and a mobile conversation shortcut. Show new learner messages immediately and progressively reveal new assistant replies from saved snapshots. **Why:** Learners can follow the active path while chatting, and reopening a plan restores the full saved conversation.
-- **Agent's role:** The agent designed the layout, scroll behavior, and reply presentation around the participant's direction. **Commits:** Pending.
+- **Agent's role:** The agent designed the layout, scroll behavior, and reply presentation around the participant's direction. **Commits:** `88d0392`.
 - **Looking back:** Chromium verified desktop and mobile layout, intake and coaching, retry, reduced motion, and plan switching with fixed API responses. TypeScript and the production build passed.
